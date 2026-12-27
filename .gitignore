@@ -1,7 +1,21 @@
+# Python environments
 venv/
 .venv/
+
+# Secrets
 .env
+
+# Python cache
 __pycache__/
 *.pyc
+
+# Databases
 *.db
-scan_history.db
+datasets/duplicate_check.sqlite
+
+# Large dataset files
+datasets/urls_*.csv
+
+# Temporary inspection files
+datasets/check_duplicates.py
+datasets/inspect_dataset.py

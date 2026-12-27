@@ -1,0 +1,60 @@
+{
+    "model_name": "Random Forest",
+    "features": [
+        "url_length",
+        "domain_length",
+        "path_length",
+        "path_depth",
+        "query_length",
+        "query_count",
+        "fragment_length",
+        "dots",
+        "at",
+        "equals",
+        "slashes",
+        "hyphens",
+        "colons",
+        "question_marks",
+        "digits",
+        "underscore",
+        "percent",
+        "uppercase",
+        "is_https",
+        "is_domain_ip",
+        "subdomains",
+        "special_chars",
+        "digit_to_length_ratio",
+        "specialchar_to_length_ratio"
+    ],
+    "label_mapping": {
+        "0": "legitimate",
+        "1": "phishing"
+    },
+    "positive_class": 1,
+    "sample_size": 50000,
+    "random_state": 42,
+    "selection_metric": "f1_score",
+    "metrics": [
+        {
+            "model": "Logistic Regression",
+            "accuracy": 0.8712,
+            "precision": 0.8132981958240422,
+            "recall": 0.9161909111669331,
+            "f1_score": 0.8616838487972509
+        },
+        {
+            "model": "Decision Tree",
+            "accuracy": 0.8956,
+            "precision": 0.8721267574202187,
+            "recall": 0.8924411966202329,
+            "f1_score": 0.8821670428893905
+        },
+        {
+            "model": "Random Forest",
+            "accuracy": 0.9114,
+            "precision": 0.8753492370513647,
+            "recall": 0.9301210321991322,
+            "f1_score": 0.9019043401240036
+        }
+    ]
+}
