@@ -1,8 +1,7 @@
-import streamlit as st
 from html import escape
+import streamlit as st
 
 
-# Light blue box design
 BOX_STYLE = """
 background-color: #DFF3FF;
 color: #000000;
@@ -14,189 +13,123 @@ overflow-wrap: anywhere;
 """
 
 
-def display_results(result):
+def _render_box(content_html: str) -> None:
+    st.markdown(
+        f'<div style="{BOX_STYLE}">{content_html}</div>',
+        unsafe_allow_html=True,
+    )
 
+
+def display_results(result: dict) -> None:
     st.subheader("Detection Results")
 
     verdict = result.get("verdict", "Unavailable")
-
     risk_score = result.get("risk_score", "Unavailable")
+    final_url = result.get("final_url") or result.get("url") or "Unavailable"
+    status = str(result.get("status", "ok")).lower()
 
-    final_url = result.get("final_url", "Unavailable")
-
-    # Security verdict
     st.markdown("### Security Verdict")
+    _render_box(f'<h3 style="color:#000000;margin:0;">{escape(str(verdict))}</h3>')
 
-    st.markdown(
-        f"""
-        <div style="{BOX_STYLE}">
-            <h3 style="color:#000000;">
-                {escape(str(verdict))}
-            </h3>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    # Risk score
     st.markdown("### Risk Score")
+    _render_box(f'<h2 style="color:#000000;margin:0;">{escape(str(risk_score))} / 100</h2>')
 
-    st.markdown(
-        f"""
-        <div style="{BOX_STYLE}">
-            <h2 style="color:#000000;">
-                {escape(str(risk_score))} / 100
-            </h2>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    # Final URL
     st.markdown("### Analyzed URL")
+    _render_box(escape(str(final_url)))
 
-    st.markdown(
-        f"""
-        <div style="{BOX_STYLE}">
-            {escape(str(final_url))}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    # Rule hits
     st.markdown("### Detected Security Issues")
-
-    rule_hits = result.get("rule_hits", [])
+    rule_hits = result.get("rule_hits") or []
+    block_reason = (
+        result.get("block_reason")
+        or result.get("reason")
+        or result.get("error")
+    )
 
     if rule_hits:
-
         for rule in rule_hits:
-
-            st.markdown(
-                f"""
-                <div style="{BOX_STYLE}">
-                    {escape(str(rule))}
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
+            _render_box(escape(str(rule)))
+    elif status == "blocked" or bool(result.get("ssrf_blocked")):
+        detail = block_reason or "Blocked by SSRF protection (private, loopback, or restricted host)."
+        _render_box(f"<strong>SSRF / Security Block:</strong> {escape(str(detail))}")
     else:
+        _render_box("No suspicious rules reported.")
 
-        st.markdown(
-            f"""
-            <div style="{BOX_STYLE}">
-                No suspicious rules reported.
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    # AI explanation
     st.markdown("### AI Explanation")
-
     explanation = (
         result.get("ai_explanation")
         or result.get("explanation")
         or "AI explanation is not available yet."
     )
+    _render_box(escape(str(explanation)))
 
-    st.markdown(
-        f"""
-        <div style="{BOX_STYLE}">
-            {escape(str(explanation))}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    # Recommendations
     st.markdown("### Safety Recommendations")
-
-    if verdict == "Safe":
-
-        recommendation = (
+    ai_recs = result.get("recommendations")
+    if isinstance(ai_recs, list) and ai_recs:
+        rec_text = " ".join(str(item) for item in ai_recs if item)
+    elif verdict == "Safe":
+        rec_text = (
             "No major threats were reported. "
             "Always verify the website before sharing personal information."
         )
-
     elif verdict == "Suspicious":
-
-        recommendation = (
+        rec_text = (
             "Be careful. Avoid entering passwords or financial "
             "information until the website is verified."
         )
-
     elif verdict == "Dangerous":
-
-        recommendation = (
-            "Do not open this website or enter personal information."
-        )
-
+        rec_text = "Do not open this website or enter personal information."
     else:
-
-        recommendation = (
+        rec_text = (
             "The security result is unavailable. "
             "Do not visit the website until it has been checked."
         )
-
-    st.markdown(
-        f"""
-        <div style="{BOX_STYLE}">
-            {escape(recommendation)}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+    _render_box(escape(rec_text))
 
 
-# Scan history
-def display_history():
+def _normalize_history_rows(history) -> list[dict]:
+    if not history:
+        return []
 
+    if hasattr(history, "to_dict"):
+        records = history.to_dict(orient="records")
+    elif isinstance(history, list):
+        records = history
+    else:
+        return []
+
+    normalized = []
+    for row in records:
+        if not isinstance(row, dict):
+            continue
+        url = (
+            row.get("URL")
+            or row.get("final_url")
+            or row.get("url")
+            or "Unavailable"
+        )
+        verdict = row.get("Verdict") or row.get("verdict") or "Unavailable"
+        score = row.get("Risk Score")
+        if score is None:
+            score = row.get("risk_score", "Unavailable")
+        normalized.append({"URL": url, "Verdict": verdict, "Risk Score": score})
+    return normalized
+
+
+def display_history(history=None) -> None:
     st.subheader("Scan History")
 
-    history = st.session_state.get("scan_history", [])
+    rows = _normalize_history_rows(history)
+    if not rows:
+        rows = _normalize_history_rows(st.session_state.get("scan_history", []))
 
-    if not history:
+    if not rows:
+        _render_box("No scans performed yet.")
+        return
 
-        st.markdown(
-            f"""
-            <div style="{BOX_STYLE}">
-                No scans performed yet.
-            </div>
-            """,
-            unsafe_allow_html=True
+    for index, scan in enumerate(rows, start=1):
+        _render_box(
+            f'<h4 style="color:#000000;margin:0 0 8px 0;">Scan {index}</h4>'
+            f'<p style="color:#000000;margin:4px 0;"><b>URL:</b> {escape(str(scan["URL"]))}</p>'
+            f'<p style="color:#000000;margin:4px 0;"><b>Verdict:</b> {escape(str(scan["Verdict"]))}</p>'
+            f'<p style="color:#000000;margin:4px 0;"><b>Risk Score:</b> {escape(str(scan["Risk Score"]))}</p>'
         )
-
-    else:
-
-        for index, scan in enumerate(history, start=1):
-
-            st.markdown(
-                f"""
-                <div style="{BOX_STYLE}">
-
-                    <h4 style="color:#000000;">
-                        Scan {index}
-                    </h4>
-
-                    <p style="color:#000000;">
-                        <b>URL:</b>
-                        {escape(str(scan.get("URL", "Unavailable")))}
-                    </p>
-
-                    <p style="color:#000000;">
-                        <b>Verdict:</b>
-                        {escape(str(scan.get("Verdict", "Unavailable")))}
-                    </p>
-
-                    <p style="color:#000000;">
-                        <b>Risk Score:</b>
-                        {escape(str(scan.get("Risk Score", "Unavailable")))}
-                    </p>
-
-                </div>
-                """,
-                unsafe_allow_html=True
-            )

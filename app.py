@@ -1,451 +1,419 @@
-import streamlit as st
-from urllib.parse import urlsplit
 from html import escape
+from urllib.parse import urlsplit
+import streamlit as st
 
-from decoder import decode_qr
-from ui import display_results, display_history
+try:
+    from qr_scanner.decoder import decode_qr
+except ImportError as exc:
+    if exc.name == "qr_scanner.decoder":
+        from decoder import decode_qr
+    else:
+        raise
 
-# Connect detection module
+try:
+    from dashboard.ui import display_results, display_history
+except ImportError as exc:
+    if exc.name == "dashboard.ui":
+        from ui import display_results, display_history
+    else:
+        raise
+
 try:
     from detection.risk_scoring import score_url
     DETECTION_AVAILABLE = True
 except ImportError:
     DETECTION_AVAILABLE = False
 
+try:
+    from ml_model.predict import predict_phishing as ml_predict_url
+    ML_AVAILABLE = True
+except ImportError:
+    ML_AVAILABLE = False
 
-# Page configuration
+try:
+    from genai.explanation import generate_explanation
+    GENAI_AVAILABLE = True
+except ImportError:
+    GENAI_AVAILABLE = False
+
+try:
+    from database.history import init_db, save_scan, get_recent_scans
+    DB_AVAILABLE = True
+except ImportError:
+    DB_AVAILABLE = False
+
+
 st.set_page_config(
     page_title="Quishing Detector",
     page_icon="🛡️",
-    layout="wide"
+    layout="wide",
 )
 
 
-# Custom CSS
-st.markdown("""
-<style>
-
-.stApp {
-    background-color: #F0F8FF !important;
-    color: #183B56 !important;
-}
-
-h1, h2, h3, h4 {
-    color: #183B56 !important;
-}
-
-p, label {
-    color: #183B56 !important;
-}
-
-/* Input boxes */
-.stTextInput input,
-.stTextArea textarea {
-    background-color: #FFFFFF !important;
-    color: #000000 !important;
-    border: 1px solid #9CCFE8 !important;
-    border-radius: 10px !important;
-}
-
-/* QR upload */
-[data-testid="stFileUploader"] {
-    background-color: #DFF3FF !important;
-    border: 2px dashed #78BDE3 !important;
-    border-radius: 12px !important;
-    padding: 15px !important;
-}
-
-[data-testid="stFileUploaderDropzone"] {
-    background-color: #EFF9FF !important;
-}
-
-[data-testid="stFileUploader"] * {
-    color: #183B56 !important;
-}
-
-/* Buttons */
-.stButton button {
-    background-color: #4A9CCB !important;
-    color: white !important;
-    border-radius: 10px !important;
-    border: none !important;
-    font-weight: bold !important;
-}
-
-.stButton button:hover {
-    background-color: #287DAE !important;
-}
-
-/* Tabs */
-.stTabs [data-baseweb="tab"] {
-    background-color: #DFF3FF !important;
-    color: #183B56 !important;
-}
-
-.stTabs [aria-selected="true"] {
-    background-color: #B9E1F5 !important;
-}
-
-/* Alert boxes */
-[data-testid="stAlert"] {
-    background-color: #DFF3FF !important;
-    color: #000000 !important;
-}
-
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] span {
-    color: #000000 !important;
-}
-
-/* Code boxes */
-[data-testid="stCode"],
-.stCode,
-pre {
-    background-color: #E1F2FC !important;
-    color: #000000 !important;
-    border-radius: 10px !important;
-}
-
-/* Metrics */
-[data-testid="stMetric"] {
-    background-color: #DFF3FF !important;
-    border: 1px solid #9CCFE8 !important;
-    border-radius: 12px !important;
-    padding: 15px !important;
-}
-
-[data-testid="stMetricLabel"],
-[data-testid="stMetricValue"] {
-    color: #183B56 !important;
-}
-
-/* Expanders */
-[data-testid="stExpander"] {
-    background-color: #DFF3FF !important;
-    border: 1px solid #9CCFE8 !important;
-}
-
-/* Footer */
-.footer {
-    color: #287DAE !important;
-    text-align: center;
-    font-weight: bold;
-}
-
-hr {
-    border-color: #9CCFE8 !important;
-}
-
-</style>
-""", unsafe_allow_html=True)
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background-color: #F0F8FF !important;
+        color: #183B56 !important;
+    }
+    h1, h2, h3, h4 {
+        color: #183B56 !important;
+    }
+    p, label {
+        color: #183B56 !important;
+    }
+    .stTextInput input,
+    .stTextArea textarea {
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+        border: 1px solid #9CCFE8 !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stFileUploader"] {
+        background-color: #DFF3FF !important;
+        border: 2px dashed #78BDE3 !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+    }
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #EFF9FF !important;
+    }
+    [data-testid="stFileUploader"] * {
+        color: #183B56 !important;
+    }
+    .stButton button {
+        background-color: #4A9CCB !important;
+        color: white !important;
+        border-radius: 10px !important;
+        border: none !important;
+        font-weight: bold !important;
+    }
+    .stButton button:hover {
+        background-color: #287DAE !important;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background-color: #DFF3FF !important;
+        color: #183B56 !important;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #B9E1F5 !important;
+    }
+    [data-testid="stAlert"] {
+        background-color: #DFF3FF !important;
+        color: #000000 !important;
+    }
+    [data-testid="stAlert"] p,
+    [data-testid="stAlert"] span {
+        color: #000000 !important;
+    }
+    [data-testid="stCode"],
+    .stCode,
+    pre {
+        background-color: #E1F2FC !important;
+        color: #000000 !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stMetric"] {
+        background-color: #DFF3FF !important;
+        border: 1px solid #9CCFE8 !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+    }
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricValue"] {
+        color: #183B56 !important;
+    }
+    [data-testid="stExpander"] {
+        background-color: #DFF3FF !important;
+        border: 1px solid #9CCFE8 !important;
+    }
+    .footer {
+        color: #287DAE !important;
+        text-align: center;
+        font-weight: bold;
+    }
+    hr {
+        border-color: #9CCFE8 !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
-# Success message
-def show_success(message):
+if DB_AVAILABLE:
+    try:
+        init_db()
+    except Exception:
+        DB_AVAILABLE = False
 
-    st.markdown(
-        f"""
-        <div style="
-            background-color:#D9F5E3;
-            color:#000000;
-            padding:18px;
-            border-radius:10px;
-            border:1px solid #A8DDBA;
-            margin:10px 0;
-        ">
-            {escape(str(message))}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-# Error message
-def show_error(message):
-
-    st.markdown(
-        f"""
-        <div style="
-            background-color:#FFE0E0;
-            color:#000000;
-            padding:18px;
-            border-radius:10px;
-            border:1px solid #F5B5B5;
-            margin:10px 0;
-        ">
-            {escape(str(message))}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-# Information message
-def show_info(message):
-
-    st.markdown(
-        f"""
-        <div style="
-            background-color:#DFF3FF;
-            color:#000000;
-            padding:18px;
-            border-radius:10px;
-            border:1px solid #9CCFE8;
-            margin:10px 0;
-        ">
-            {escape(str(message))}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-# Initialize scan history
 if "scan_history" not in st.session_state:
     st.session_state.scan_history = []
 
 
-# URL validation
-def validate_url(value):
+def show_status_box(message: str, bg: str, border: str) -> None:
+    st.markdown(
+        f"""
+        <div style="
+            background-color:{bg};
+            color:#000000;
+            padding:18px;
+            border-radius:10px;
+            border:1px solid {border};
+            margin:10px 0;
+        ">
+            {escape(str(message))}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
+
+def show_success(message: str) -> None:
+    show_status_box(message, "#D9F5E3", "#A8DDBA")
+
+
+def show_error(message: str) -> None:
+    show_status_box(message, "#FFE0E0", "#F5B5B5")
+
+
+def show_info(message: str) -> None:
+    show_status_box(message, "#DFF3FF", "#9CCFE8")
+
+
+def normalize_url_input(value: str):
     if not value or not value.strip():
         return None, "Please enter a URL."
 
-    value = value.strip()
-
-    if any(char.isspace() for char in value):
+    cleaned = value.strip()
+    if any(char.isspace() for char in cleaned):
         return None, "URL must not contain spaces."
 
-    if "://" not in value:
-        value = "https://" + value
+    if "://" not in cleaned:
+        cleaned = "https://" + cleaned
 
     try:
-
-        parsed = urlsplit(value)
-
-        if parsed.scheme not in ["http", "https"]:
+        parsed = urlsplit(cleaned)
+        if parsed.scheme.lower() not in ("http", "https"):
             return None, "Only HTTP and HTTPS URLs are supported."
-
         if not parsed.hostname:
             return None, "Please enter a valid URL."
-
-        if parsed.username or parsed.password:
-            return None, "URLs containing login credentials are not accepted."
-
-        return value, None
-
+        return cleaned, None
     except ValueError:
         return None, "Invalid URL format."
 
 
-# Identify QR content
-def identify_content(data):
+def identify_content(data: str) -> str:
+    cleaned = data.strip()
+    lowered = cleaned.lower()
 
-    data = data.strip()
-    lower_data = data.lower()
-
-    if lower_data.startswith(("http://", "https://", "www.")):
+    if lowered.startswith(("http://", "https://", "www.")):
         return "URL"
-
-    elif lower_data.startswith("upi:"):
+    if lowered.startswith("upi:"):
         return "UPI information"
-
-    elif lower_data.startswith("wifi:"):
+    if lowered.startswith("wifi:"):
         return "Wi-Fi information"
-
-    else:
-        return "Plain text"
+    return "Plain text"
 
 
-# Analyze URL
-def analyze_url(url):
+def get_ml_signal(url: str) -> dict:
+    fallback = {"available": False, "prob_phishing": 0.0, "label": "unavailable"}
+    if not ML_AVAILABLE:
+        return fallback
+    try:
+        prediction = ml_predict_url(url)
+        if isinstance(prediction, dict):
+            raw_prob = prediction.get("prob_phishing", 0.0)
+            prob = float(raw_prob) if raw_prob is not None else 0.0
+            return {
+                **prediction,
+                "prob_phishing": prob,
+                "available": bool(prediction.get("available", True)),
+            }
+        if isinstance(prediction, (int, float)):
+            prob = float(prediction)
+            return {
+                "available": True,
+                "prob_phishing": prob,
+                "label": "phishing" if prob >= 0.5 else "benign",
+            }
+    except Exception:
+        return {"available": False, "prob_phishing": 0.0, "label": "error"}
+    return fallback
 
+def attach_explanation(result: dict) -> dict:
+    if not GENAI_AVAILABLE:
+        result.setdefault("explanation", "AI explanation module is not connected.")
+        result.setdefault("recommendations", [])
+        return result
+    try:
+        ai_output = generate_explanation(result)
+        if isinstance(ai_output, dict):
+            result["explanation"] = ai_output.get("explanation", "")
+            result["recommendations"] = ai_output.get("recommendations", [])
+        elif isinstance(ai_output, str):
+            result["explanation"] = ai_output
+            result["recommendations"] = []
+    except Exception:
+        result.setdefault("explanation", "Unable to generate AI explanation right now.")
+        result.setdefault("recommendations", [])
+    return result
+
+
+def record_scan(url: str, result: dict) -> None:
+    entry = {
+        "URL": result.get("final_url") or url,
+        "Verdict": result.get("verdict", "Unavailable"),
+        "Risk Score": result.get("risk_score", "Unavailable"),
+    }
+    st.session_state.scan_history.insert(0, entry)
+
+    if DB_AVAILABLE:
+        try:
+            save_scan(
+                url=url,
+                final_url=result.get("final_url") or url,
+                status=result.get("status", "ok"),
+                risk_score=result.get("risk_score", 0),
+                verdict=result.get("verdict", "Unavailable"),
+            )
+        except Exception:
+            pass
+
+
+def analyze_url(url: str, use_live_intel: bool = False, follow_redirects: bool = False) -> None:
     if not DETECTION_AVAILABLE:
-
         show_error(
             "Detection module is not connected yet. "
             "Please connect Member 3's detection module."
         )
-
         return
 
     try:
-
         with st.spinner("Analyzing URL..."):
-
-            result = score_url(url, ml_result=None)
+            ml_signal = get_ml_signal(url)
+            result = score_url(
+                url,
+                ml_result=ml_signal,
+                use_live_intel=use_live_intel,
+                follow_redirects=follow_redirects,
+            )
 
         if not isinstance(result, dict):
             show_error("Invalid result received from detection module.")
             return
 
+        result = attach_explanation(result)
         show_success("URL analysis completed successfully!")
-
         display_results(result)
-
-        st.session_state.scan_history.insert(0, {
-            "URL": result.get("final_url") or url,
-            "Verdict": result.get("verdict", "Unavailable"),
-            "Risk Score": result.get("risk_score", "Unavailable")
-        })
+        record_scan(url, result)
 
     except Exception as error:
-
         show_error("Unable to analyze the URL.")
         st.caption(str(error))
 
 
-# Main heading
 st.markdown(
     """
     <h1 style="text-align:center;color:#183B56;">
         🛡️ Quishing Detector
     </h1>
-
     <p style="text-align:center;color:#287DAE;">
         Detect QR-based phishing threats before visiting websites.
     </p>
     """,
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
 
 st.divider()
 
+with st.sidebar:
+    st.subheader("Scan Options")
+    use_live_intel = st.checkbox("Use live Threat Intel APIs", value=False)
+    follow_redirects = st.checkbox("Trace HTTP redirects (max 5 hops)", value=False)
 
-# Input options
 st.subheader("Choose Your Input Method")
 
 tab1, tab2 = st.tabs([
     "📷 Upload QR Code",
-    "🔗 Enter URL"
+    "🔗 Enter URL",
 ])
 
-
-# QR Upload Section
 with tab1:
-
     st.subheader("Upload QR Code")
-
     uploaded_file = st.file_uploader(
         "Choose a QR code image",
-        type=["png", "jpg", "jpeg"]
+        type=["png", "jpg", "jpeg"],
     )
 
     if uploaded_file is not None:
-
-        st.image(
-            uploaded_file,
-            caption="Uploaded QR Code",
-            width=250
-        )
+        st.image(uploaded_file, caption="Uploaded QR Code", width=250)
 
         if st.button("Scan QR Code"):
-
             extracted_data, error = decode_qr(uploaded_file)
 
             if error:
-
                 show_error(error)
-
             elif not extracted_data:
-
                 show_error("No readable content found.")
-
             else:
-
                 show_success("QR code decoded successfully!")
-
                 st.subheader("Extracted Content")
-
-                st.markdown(
-                    f"""
-                    <div style="
-                        background-color:#DFF3FF;
-                        color:#000000;
-                        padding:18px;
-                        border-radius:10px;
-                        border:1px solid #9CCFE8;
-                        overflow-wrap:anywhere;
-                    ">
-                        {escape(extracted_data)}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+                show_info(extracted_data)
 
                 content_type = identify_content(extracted_data)
-
                 st.write("Content Type:", content_type)
 
                 if content_type == "URL":
-
-                    url, validation_error = validate_url(extracted_data)
-
+                    url, validation_error = normalize_url_input(extracted_data)
                     if validation_error:
-
                         show_error(validation_error)
-
                     else:
-
                         st.subheader("URL Ready for Analysis")
-
-                        st.markdown(
-                            f"""
-                            <div style="
-                                background-color:#DFF3FF;
-                                color:#000000;
-                                padding:18px;
-                                border-radius:10px;
-                                overflow-wrap:anywhere;
-                            ">
-                                {escape(url)}
-                            </div>
-                            """,
-                            unsafe_allow_html=True
+                        show_info(url)
+                        analyze_url(
+                            url,
+                            use_live_intel=use_live_intel,
+                            follow_redirects=follow_redirects,
                         )
-
-                        analyze_url(url)
-
                 else:
-
                     show_info(
                         "This QR code does not contain a supported "
                         "website URL. It will not be opened."
                     )
 
-
-# Direct URL Input Section
 with tab2:
-
     st.subheader("Enter Website URL")
-
     entered_url = st.text_area(
         "Paste the website URL here",
         placeholder="Type or paste a URL here...",
         height=70,
-        key="url_security_check"
+        key="url_security_check",
     )
 
     if st.button("Analyze URL"):
-
-        url, error = validate_url(entered_url)
-
+        url, error = normalize_url_input(entered_url)
         if error:
-
             show_error(error)
-
         else:
+            analyze_url(
+                url,
+                use_live_intel=use_live_intel,
+                follow_redirects=follow_redirects,
+            )
 
-            analyze_url(url)
-
-
-# Scan History
 st.divider()
 
-display_history()
+db_history = None
+if DB_AVAILABLE:
+    try:
+        db_history = get_recent_scans(limit=10)
+    except Exception:
+        db_history = None
 
+display_history(db_history)
 
-# Footer
 st.divider()
 
 st.markdown(
@@ -454,5 +422,5 @@ st.markdown(
         🛡️ Quishing Detector | Stay Safe. Scan Smart.
     </div>
     """,
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
