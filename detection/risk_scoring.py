@@ -119,7 +119,17 @@ def _ensemble_verdict(
     allowlisted: bool,
     denylisted: bool,
 ) -> tuple[str, int]:
-    """Return (verdict_str, risk_score)."""
+    """Return (verdict_str, risk_score).
+
+    Safe is only returned when at least one positive confirmation exists:
+    either the domain is explicitly allowlisted, or the ML model is available
+    and assigns low risk (<0.35 prob, <20 rule points) AND live intelligence
+    was actually queried and returned clean (freshness == "clean" or "cached").
+
+    When intel is mocked (disabled in the UI) or degraded (API keys missing /
+    provider errors), we can confirm nothing: return "Needs Review" so users
+    are never shown a false "Safe" verdict backed by zero evidence.
+    """
     score = _base_score(ml_prob, rule_points, intel_malicious)
 
     if denylisted:
@@ -137,13 +147,16 @@ def _ensemble_verdict(
     if (ml_prob >= 0.60 and rule_points >= 20) or rule_points >= 60:
         return "Suspicious", max(50, score)
 
-    if ml_prob < 0.35 and rule_points < 20:
+    # Only declare Safe when intel was actually live and clean AND structural
+    # signals are both low.  "mocked" means the user left live intel off;
+    # "degraded" means keys are absent or the provider errored out.  In both
+    # cases we have no positive confirmation of safety.
+    intel_confirmed_clean = intel_freshness in ("clean", "cached")
+    if ml_prob < 0.35 and rule_points < 20 and intel_confirmed_clean:
         return "Safe", score
 
-    # Catch-all / ambiguous / degraded intel
-    if intel_freshness == "degraded":
-        return "Needs Review", score
-
+    # Ambiguous or unverified: no strong threat signals but also no positive
+    # clean confirmation from live intelligence.
     return "Needs Review", score
 
 # ---------------------------------------------------------------------------
@@ -262,7 +275,7 @@ def score_url(
         intel = check_url(final_url)
     else:
         intel = {
-            "status": "mocked",
+            "status": "off",
             "malicious_hit": False,
             "cache_hit": False,
             "freshness": "mocked",

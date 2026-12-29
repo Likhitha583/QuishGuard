@@ -191,6 +191,73 @@ def _render_box(content_html: str) -> None:
     )
 
 
+def _intel_badge(intel_summary: dict) -> None:
+    """
+    Render a one-line Threat Intel status badge so users always know
+    whether live API checks backed the verdict.
+
+    Status values emitted by score_url / check_url:
+        "off"          – user left 'Use live Threat Intel APIs' unchecked
+        "no_keys"      – live intel was enabled but VT_API_KEY / WEBRISK_API_KEY are blank
+        "degraded"     – keys present but provider returned an error or rate-limit
+        "rate_limited" – at least one provider is rate-limiting
+        "ok"           – at least one provider responded successfully
+        (freshness)    – "mocked" mirrors "off"; "clean"/"live_hit"/"cached" mirror "ok"
+    """
+    status    = str(intel_summary.get("status",    "off")).lower()
+    freshness = str(intel_summary.get("freshness", "mocked")).lower()
+
+    # Derive a simple 3-level classification
+    if status == "ok" or freshness in ("clean", "live_hit", "cached"):
+        icon  = "🟢"
+        label = "Threat Intel: Live"
+        color = "#1a7a1a"
+        tip   = "Live VirusTotal / WebRisk checks ran and confirmed the result."
+    elif status in ("degraded", "rate_limited") or freshness == "degraded":
+        icon  = "🟡"
+        label = "Threat Intel: Degraded"
+        color = "#7a5a00"
+        tip   = (
+            "Live threat intel was attempted but one or more providers failed "
+            "or are rate-limiting. The verdict is based on structural analysis only."
+        )
+    elif status == "no_keys":
+        icon  = "🟠"
+        label = "Threat Intel: No API Keys"
+        color = "#7a3a00"
+        tip   = (
+            "VT_API_KEY and WEBRISK_API_KEY are not set. "
+            "Add them to .env to enable live threat lookups."
+        )
+    else:
+        # "off" / "mocked"
+        icon  = "⚫"
+        label = "Threat Intel: Off"
+        color = "#444444"
+        tip   = (
+            "Live threat intelligence is disabled. "
+            "Enable 'Use live Threat Intel APIs' in the sidebar for real-time checks. "
+            "This result is based on structural URL analysis only and cannot confirm safety."
+        )
+
+    st.markdown(
+        f'<div style="'
+        f'background-color:#f8f8f8;'
+        f'border:1px solid #ccc;'
+        f'border-left:4px solid {color};'
+        f'border-radius:6px;'
+        f'padding:8px 14px;'
+        f'margin-bottom:12px;'
+        f'font-size:0.9em;'
+        f'color:{color};'
+        f'">'
+        f'<b>{icon} {escape(label)}</b>'
+        f'<span style="color:#555;font-weight:normal;"> — {escape(tip)}</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def _defang_url(url: str) -> str:
     """Return a defanged version of the URL for safe display."""
     if not url or url in ("Unavailable",):
@@ -224,6 +291,10 @@ def display_results(result: dict) -> None:
     risk_score = result.get("risk_score", "Unavailable")
     final_url = result.get("final_url") or result.get("url") or "Unavailable"
     status    = str(result.get("status", "ok")).lower()
+
+    # --- Threat Intel Status Badge ---
+    intel_summary = result.get("intel_summary") or {}
+    _intel_badge(intel_summary)
 
     # --- Verdict ---
     st.markdown(lbl["security_verdict"])

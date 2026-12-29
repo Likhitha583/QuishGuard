@@ -360,6 +360,12 @@ st.divider()
 with st.sidebar:
     st.subheader("Scan Options")
     use_live_intel   = st.checkbox("Use live Threat Intel APIs", value=False)
+    if not use_live_intel:
+        st.caption(
+            "⚫ Threat intel is off. Results rely on structural analysis only "
+            "and cannot confirm a URL is safe. Add VT_API_KEY / WEBRISK_API_KEY "
+            "to .env and enable this checkbox for live checks."
+        )
     follow_redirects = st.checkbox("Trace HTTP redirects (max 5 hops)", value=False)
     use_dns_intel    = st.checkbox("DNS & TLS Certificate Check", value=False)
     st.divider()

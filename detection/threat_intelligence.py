@@ -240,15 +240,18 @@ def check_url(
     )
 
     statuses = {str(vt_res.get("status")), str(wr_res.get("status"))}
+    all_skipped = statuses == {"skipped"}
     if "ok" in statuses:
         summary_status = "ok"
     elif "rate_limited" in statuses:
         summary_status = "rate_limited"
+    elif all_skipped:
+        summary_status = "no_keys"
     else:
         summary_status = "degraded"
 
     # Determine freshness
-    if summary_status == "degraded" or summary_status == "rate_limited":
+    if summary_status in ("degraded", "rate_limited", "no_keys"):
         freshness = "degraded"
     elif malicious_hit:
         freshness = "live_hit"
