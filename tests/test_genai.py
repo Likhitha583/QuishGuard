@@ -15,7 +15,7 @@ class TestGenAI(unittest.TestCase):
         }
 
         with patch(
-            "genai.explanation.client.models.generate_content",
+            "genai.explanation.generate_explanation",
             side_effect=Exception("API failure")
         ):
             result = generate_explanation(score_result)

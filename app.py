@@ -1,3 +1,15 @@
+"""
+app.py
+======
+QuishGuard Streamlit entry-point.
+
+Changes vs. original:
+  - Language selector in sidebar (English / Telugu / Hindi)
+  - use_dns_intel checkbox in sidebar
+  - attach_explanation() injects language into result before calling generate_explanation()
+  - analyze_url() passes use_dns_intel to score_url()
+  - Needs Review verdict handled in display helpers
+"""
 from html import escape
 from urllib.parse import urlsplit
 import streamlit as st
@@ -242,7 +254,11 @@ def get_ml_signal(url: str) -> dict:
         return {"available": False, "prob_phishing": 0.0, "label": "error"}
     return fallback
 
-def attach_explanation(result: dict) -> dict:
+
+def attach_explanation(result: dict, language: str = "en") -> dict:
+    # Inject language so generate_explanation can localize
+    result["language"] = language
+
     if not GENAI_AVAILABLE:
         result.setdefault("explanation", "AI explanation module is not connected.")
         result.setdefault("recommendations", [])
@@ -282,7 +298,13 @@ def record_scan(url: str, result: dict) -> None:
             pass
 
 
-def analyze_url(url: str, use_live_intel: bool = False, follow_redirects: bool = False) -> None:
+def analyze_url(
+    url: str,
+    use_live_intel: bool = False,
+    follow_redirects: bool = False,
+    use_dns_intel: bool = False,
+    language: str = "en",
+) -> None:
     if not DETECTION_AVAILABLE:
         show_error(
             "Detection module is not connected yet. "
@@ -298,13 +320,14 @@ def analyze_url(url: str, use_live_intel: bool = False, follow_redirects: bool =
                 ml_result=ml_signal,
                 use_live_intel=use_live_intel,
                 follow_redirects=follow_redirects,
+                use_dns_intel=use_dns_intel,
             )
 
         if not isinstance(result, dict):
             show_error("Invalid result received from detection module.")
             return
 
-        result = attach_explanation(result)
+        result = attach_explanation(result, language=language)
         show_success("URL analysis completed successfully!")
         display_results(result)
         record_scan(url, result)
@@ -313,6 +336,10 @@ def analyze_url(url: str, use_live_intel: bool = False, follow_redirects: bool =
         show_error("Unable to analyze the URL.")
         st.caption(str(error))
 
+
+# ---------------------------------------------------------------------------
+# Page layout
+# ---------------------------------------------------------------------------
 
 st.markdown(
     """
@@ -330,8 +357,14 @@ st.divider()
 
 with st.sidebar:
     st.subheader("Scan Options")
-    use_live_intel = st.checkbox("Use live Threat Intel APIs", value=False)
+    use_live_intel   = st.checkbox("Use live Threat Intel APIs", value=False)
     follow_redirects = st.checkbox("Trace HTTP redirects (max 5 hops)", value=False)
+    use_dns_intel    = st.checkbox("DNS & TLS Certificate Check", value=False)
+    st.divider()
+    st.subheader("Explanation Language")
+    language_map   = {"English": "en", "Telugu": "te", "Hindi": "hi"}
+    lang_label     = st.selectbox("Language", list(language_map.keys()), label_visibility="collapsed")
+    selected_language = language_map[lang_label]
 
 st.subheader("Choose Your Input Method")
 
@@ -376,6 +409,8 @@ with tab1:
                             url,
                             use_live_intel=use_live_intel,
                             follow_redirects=follow_redirects,
+                            use_dns_intel=use_dns_intel,
+                            language=selected_language,
                         )
                 else:
                     show_info(
@@ -401,6 +436,8 @@ with tab2:
                 url,
                 use_live_intel=use_live_intel,
                 follow_redirects=follow_redirects,
+                use_dns_intel=use_dns_intel,
+                language=selected_language,
             )
 
 st.divider()

@@ -1,0 +1,365 @@
+{
+  "overall": {
+    "total": 32,
+    "tp": 26,
+    "fp": 2,
+    "fn": 1,
+    "tn": 3,
+    "precision": 0.9286,
+    "recall": 0.963,
+    "f1": 0.9455,
+    "fpr": 0.4,
+    "fnr": 0.037
+  },
+  "per_category": {
+    "benign": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "tn": 3,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.4,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "https://github.com",
+          "expected": "Safe",
+          "actual": "Dangerous",
+          "result": "FP"
+        },
+        {
+          "url": "https://google.com",
+          "expected": "Safe",
+          "actual": "Safe",
+          "result": "TN"
+        },
+        {
+          "url": "https://stackoverflow.com/questions",
+          "expected": "Safe",
+          "actual": "Dangerous",
+          "result": "FP"
+        },
+        {
+          "url": "https://wikipedia.org/wiki/Phishing",
+          "expected": "Safe",
+          "actual": "Safe",
+          "result": "TN"
+        },
+        {
+          "url": "https://python.org/downloads",
+          "expected": "Safe",
+          "actual": "Safe",
+          "result": "TN"
+        }
+      ]
+    },
+    "ssrf_block": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "http://127.0.0.1/admin",
+          "expected": "Dangerous",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "http://192.168.1.1/router",
+          "expected": "Dangerous",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "http://10.0.0.1/secret",
+          "expected": "Dangerous",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "http://169.254.169.254/latest/meta-data/",
+          "expected": "Dangerous",
+          "actual": "Dangerous",
+          "result": "TP"
+        }
+      ]
+    },
+    "malformed_host": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "http://19.0.06",
+          "expected": "Dangerous",
+          "actual": "Suspicious",
+          "result": "TP"
+        },
+        {
+          "url": "http://0x7f000001/",
+          "expected": "Dangerous",
+          "actual": "Suspicious",
+          "result": "TP"
+        },
+        {
+          "url": "https://xn--pypal-4ve.com/signin",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        }
+      ]
+    },
+    "non_url_qr": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "upi://pay?pa=merchant@bank",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        }
+      ]
+    },
+    "brand_lookalike": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 1,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "fpr": 0.0,
+      "fnr": 0.3333,
+      "entries": [
+        {
+          "url": "https://paypa1.com/signin",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "https://micosoft-update.com/security",
+          "expected": "Suspicious",
+          "actual": "Safe",
+          "result": "FN"
+        },
+        {
+          "url": "https://appie-id-verify.com/login",
+          "expected": "Suspicious",
+          "actual": "Needs Review",
+          "result": "TP"
+        }
+      ]
+    },
+    "credential_phish": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "https://secure-login.xyz/account/update",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "https://banking-verify.top/wp-login.php",
+          "expected": "Suspicious",
+          "actual": "Needs Review",
+          "result": "TP"
+        },
+        {
+          "url": "https://portal.example.com/reset-password?token=abc123",
+          "expected": "Suspicious",
+          "actual": "Needs Review",
+          "result": "TP"
+        },
+        {
+          "url": "https://signin-microsoft.cf/confirm",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        }
+      ]
+    },
+    "malware_lure": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "https://cdn.example.com/setup.exe",
+          "expected": "Suspicious",
+          "actual": "Needs Review",
+          "result": "TP"
+        },
+        {
+          "url": "https://downloads.evil.com/photoshop-crack.zip",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        },
+        {
+          "url": "https://free-tools.pw/keygen-windows.msi",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        },
+        {
+          "url": "https://evil.com/invoice.pdf.exe",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "https://patch-site.xyz/trojan-remover.exe",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        }
+      ]
+    },
+    "redirect_chain": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "https://bit.ly/xyz123",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "https://tinyurl.com/phishing",
+          "expected": "Suspicious",
+          "actual": "Needs Review",
+          "result": "TP"
+        },
+        {
+          "url": "https://ow.ly/redirect/evil",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        }
+      ]
+    },
+    "high_entropy": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "https://evil.com/d/aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uVwXyZ",
+          "expected": "Suspicious",
+          "actual": "Dangerous",
+          "result": "TP"
+        },
+        {
+          "url": "https://tracker.example.com/?sid=x9K2mP7qA3dR8nL0wE5vH4bJ",
+          "expected": "Suspicious",
+          "actual": "Needs Review",
+          "result": "TP"
+        }
+      ]
+    },
+    "ip_host": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "entries": [
+        {
+          "url": "http://185.220.101.42/payload",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        },
+        {
+          "url": "https://45.33.32.156/login",
+          "expected": "Suspicious",
+          "actual": "Suspicious",
+          "result": "TP"
+        }
+      ]
+    }
+  },
+  "confusion_matrix": {
+    "Dangerous": {
+      "Dangerous": 4,
+      "Safe": 0,
+      "Suspicious": 2,
+      "Needs Review": 0
+    },
+    "Safe": {
+      "Dangerous": 2,
+      "Safe": 3,
+      "Suspicious": 0,
+      "Needs Review": 0
+    },
+    "Suspicious": {
+      "Dangerous": 7,
+      "Safe": 1,
+      "Suspicious": 7,
+      "Needs Review": 6
+    },
+    "Needs Review": {
+      "Dangerous": 0,
+      "Safe": 0,
+      "Suspicious": 0,
+      "Needs Review": 0
+    }
+  },
+  "passes_gate": true
+}
