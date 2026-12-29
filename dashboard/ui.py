@@ -207,12 +207,23 @@ def _intel_badge(intel_summary: dict) -> None:
     status    = str(intel_summary.get("status",    "off")).lower()
     freshness = str(intel_summary.get("freshness", "mocked")).lower()
 
-    # Derive a simple 3-level classification
+    # Derive a simple 3-level classification.
+    # "no_keys" must be checked before "degraded" because threat_intelligence.py
+    # also sets freshness="no_keys" in that case — without this order the
+    # degraded branch would never let the no_keys badge render.
     if status == "ok" or freshness in ("clean", "live_hit", "cached"):
         icon  = "🟢"
         label = "Threat Intel: Live"
         color = "#1a7a1a"
         tip   = "Live VirusTotal / WebRisk checks ran and confirmed the result."
+    elif status == "no_keys" or freshness == "no_keys":
+        icon  = "🟠"
+        label = "Threat Intel: No API Keys"
+        color = "#7a3a00"
+        tip   = (
+            "VT_API_KEY and WEBRISK_API_KEY are not set. "
+            "Add them to .env to enable live threat lookups."
+        )
     elif status in ("degraded", "rate_limited") or freshness == "degraded":
         icon  = "🟡"
         label = "Threat Intel: Degraded"
@@ -220,14 +231,6 @@ def _intel_badge(intel_summary: dict) -> None:
         tip   = (
             "Live threat intel was attempted but one or more providers failed "
             "or are rate-limiting. The verdict is based on structural analysis only."
-        )
-    elif status == "no_keys":
-        icon  = "🟠"
-        label = "Threat Intel: No API Keys"
-        color = "#7a3a00"
-        tip   = (
-            "VT_API_KEY and WEBRISK_API_KEY are not set. "
-            "Add them to .env to enable live threat lookups."
         )
     else:
         # "off" / "mocked"

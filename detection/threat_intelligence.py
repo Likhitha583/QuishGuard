@@ -251,7 +251,11 @@ def check_url(
         summary_status = "degraded"
 
     # Determine freshness
-    if summary_status in ("degraded", "rate_limited", "no_keys"):
+    # "no_keys" gets its own freshness value so the UI badge can distinguish
+    # it from a genuine provider error/rate-limit ("degraded").
+    if summary_status == "no_keys":
+        freshness = "no_keys"
+    elif summary_status in ("degraded", "rate_limited"):
         freshness = "degraded"
     elif malicious_hit:
         freshness = "live_hit"
