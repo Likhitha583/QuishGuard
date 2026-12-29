@@ -59,6 +59,7 @@ st.set_page_config(
     page_title="Quishing Detector",
     page_icon="🛡️",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 
@@ -264,7 +265,7 @@ def attach_explanation(result: dict, language: str = "en") -> dict:
         result.setdefault("recommendations", [])
         return result
     try:
-        ai_output = generate_explanation(result)
+        ai_output = generate_explanation(result, language=language)
         if isinstance(ai_output, dict):
             result["explanation"] = ai_output.get("explanation", "")
             result["recommendations"] = ai_output.get("recommendations", [])
@@ -328,6 +329,7 @@ def analyze_url(
             return
 
         result = attach_explanation(result, language=language)
+        st.session_state.last_result = result  # cache for language-change rerun
         show_success("URL analysis completed successfully!")
         display_results(result)
         record_scan(url, result)
@@ -365,6 +367,20 @@ with st.sidebar:
     language_map   = {"English": "en", "Telugu": "te", "Hindi": "hi"}
     lang_label     = st.selectbox("Language", list(language_map.keys()), label_visibility="collapsed")
     selected_language = language_map[lang_label]
+
+# Detect language change: if a scan result is already cached, rerun to
+# regenerate the explanation in the newly selected language.
+if "last_language" not in st.session_state:
+    st.session_state.last_language = selected_language
+
+if st.session_state.last_language != selected_language:
+    st.session_state.last_language = selected_language
+    # Only rerun if there is a cached result to re-explain
+    if "last_result" in st.session_state and st.session_state.last_result:
+        cached = st.session_state.last_result
+        cached = attach_explanation(cached, language=selected_language)
+        st.session_state.last_result = cached
+        st.rerun()
 
 st.subheader("Choose Your Input Method")
 

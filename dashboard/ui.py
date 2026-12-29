@@ -27,6 +27,118 @@ try:
 except ImportError:
     RULE_WEIGHTS: dict[str, int] = {}  # type: ignore[assignment]
 
+# ---------------------------------------------------------------------------
+# Localized UI labels
+# ---------------------------------------------------------------------------
+
+_UI_LABELS: dict[str, dict[str, str]] = {
+    "en": {
+        "detection_results":      "Detection Results",
+        "security_verdict":       "### Security Verdict",
+        "risk_score":             "### Risk Score",
+        "analyzed_url":           "### Analyzed URL",
+        "security_issues":        "### Detected Security Issues",
+        "ai_explanation":         "### AI Explanation",
+        "safety_recommendations": "### Safety Recommendations",
+        "scan_history":           "Scan History",
+        "no_scans":               "No scans performed yet.",
+        "scan_label":             "Scan",
+        "url_label":              "URL",
+        "verdict_label":          "Verdict",
+        "score_label":            "Risk Score",
+        "no_threats":             "No suspicious rules reported.",
+        "safe_rec": (
+            "No major threats were reported. "
+            "Always verify the website before sharing personal information."
+        ),
+        "suspicious_rec": (
+            "Be careful. Avoid entering passwords or financial "
+            "information until the website is verified."
+        ),
+        "dangerous_rec": "Do not open this website or enter personal information.",
+        "needs_review_rec": (
+            "The result is inconclusive. Do not share sensitive information until "
+            "the URL has been verified through a trusted source."
+        ),
+        "unavailable_rec": (
+            "The security result is unavailable. "
+            "Do not visit the website until it has been checked."
+        ),
+    },
+    "te": {
+        "detection_results":      "గుర్తింపు ఫలితాలు",
+        "security_verdict":       "### భద్రతా తీర్పు",
+        "risk_score":             "### రిస్క్ స్కోర్",
+        "analyzed_url":           "### విశ్లేషించిన URL",
+        "security_issues":        "### గుర్తించిన భద్రతా సమస్యలు",
+        "ai_explanation":         "### AI వివరణ",
+        "safety_recommendations": "### భద్రతా సిఫార్సులు",
+        "scan_history":           "స్కాన్ చరిత్ర",
+        "no_scans":               "ఇంకా స్కాన్‌లు నిర్వహించబడలేదు.",
+        "scan_label":             "స్కాన్",
+        "url_label":              "URL",
+        "verdict_label":          "తీర్పు",
+        "score_label":            "రిస్క్ స్కోర్",
+        "no_threats":             "అనుమానాస్పద నియమాలేవీ నివేదించబడలేదు.",
+        "safe_rec": (
+            "ప్రధాన ముప్పులేవీ నివేదించబడలేదు. "
+            "వ్యక్తిగత సమాచారాన్ని పంచుకునే ముందు వెబ్‌సైట్‌ని ధృవీకరించండి."
+        ),
+        "suspicious_rec": (
+            "జాగ్రత్తగా ఉండండి. వెబ్‌సైట్ ధృవీకరించబడే వరకు "
+            "పాస్‌వర్డ్లు లేదా ఆర్థిక సమాచారం నమోదు చేయకండి."
+        ),
+        "dangerous_rec": "ఈ వెబ్‌సైట్ తెరవకండి లేదా వ్యక్తిగత సమాచారం నమోదు చేయకండి.",
+        "needs_review_rec": (
+            "ఫలితం నిర్ణయాత్మకంగా లేదు. URL ధృవీకరించబడే వరకు "
+            "సున్నితమైన సమాచారాన్ని పంచుకోకండి."
+        ),
+        "unavailable_rec": (
+            "భద్రతా ఫలితం అందుబాటులో లేదు. "
+            "తనిఖీ చేయబడే వరకు వెబ్‌సైట్ సందర్శించకండి."
+        ),
+    },
+    "hi": {
+        "detection_results":      "पहचान परिणाम",
+        "security_verdict":       "### सुरक्षा निर्णय",
+        "risk_score":             "### जोखिम स्कोर",
+        "analyzed_url":           "### विश्लेषित URL",
+        "security_issues":        "### पहचानी गई सुरक्षा समस्याएँ",
+        "ai_explanation":         "### AI व्याख्या",
+        "safety_recommendations": "### सुरक्षा सिफारिशें",
+        "scan_history":           "स्कैन इतिहास",
+        "no_scans":               "अभी तक कोई स्कैन नहीं किया गया।",
+        "scan_label":             "स्कैन",
+        "url_label":              "URL",
+        "verdict_label":          "निर्णय",
+        "score_label":            "जोखिम स्कोर",
+        "no_threats":             "कोई संदिग्ध नियम रिपोर्ट नहीं किए गए।",
+        "safe_rec": (
+            "कोई बड़ा खतरा नहीं पाया गया। "
+            "व्यक्तिगत जानकारी साझा करने से पहले वेबसाइट की पुष्टि करें।"
+        ),
+        "suspicious_rec": (
+            "सावधान रहें। वेबसाइट की पुष्टि होने तक पासवर्ड या "
+            "वित्तीय जानकारी दर्ज न करें।"
+        ),
+        "dangerous_rec": "इस वेबसाइट को न खोलें और व्यक्तिगत जानकारी दर्ज न करें।",
+        "needs_review_rec": (
+            "परिणाम अनिर्णायक है। URL की पुष्टि होने तक "
+            "संवेदनशील जानकारी साझा न करें।"
+        ),
+        "unavailable_rec": (
+            "सुरक्षा परिणाम उपलब्ध नहीं है। "
+            "जाँच होने तक वेबसाइट न खोलें।"
+        ),
+    },
+}
+
+
+def _labels(language: str) -> dict[str, str]:
+    """Return UI label dict for the given language code (default English)."""
+    lang = str(language).lower() if language else "en"
+    return _UI_LABELS.get(lang, _UI_LABELS["en"])
+
 BOX_STYLE = """
 background-color: #DFF3FF;
 color: #000000;
@@ -104,7 +216,9 @@ def _defang_url(url: str) -> str:
 # ---------------------------------------------------------------------------
 
 def display_results(result: dict) -> None:
-    st.subheader("Detection Results")
+    language = str(result.get("language", "en")).lower()
+    lbl = _labels(language)
+    st.subheader(lbl["detection_results"])
 
     verdict   = result.get("verdict", "Unavailable")
     risk_score = result.get("risk_score", "Unavailable")
@@ -112,19 +226,19 @@ def display_results(result: dict) -> None:
     status    = str(result.get("status", "ok")).lower()
 
     # --- Verdict ---
-    st.markdown("### Security Verdict")
+    st.markdown(lbl["security_verdict"])
     _render_box(f'<h3 style="color:#000000;margin:0;">{escape(str(verdict))}</h3>')
 
     # --- Risk Score ---
-    st.markdown("### Risk Score")
+    st.markdown(lbl["risk_score"])
     _render_box(f'<h2 style="color:#000000;margin:0;">{escape(str(risk_score))} / 100</h2>')
 
     # --- Analyzed URL (defanged) ---
-    st.markdown("### Analyzed URL")
+    st.markdown(lbl["analyzed_url"])
     _render_box(escape(_defang_url(str(final_url))))
 
     # --- Detected Security Issues ---
-    st.markdown("### Detected Security Issues")
+    st.markdown(lbl["security_issues"])
     rule_hits = result.get("rule_hits") or []
     block_reason = (
         result.get("block_reason")
@@ -139,7 +253,7 @@ def display_results(result: dict) -> None:
         detail = block_reason or "Blocked by SSRF protection (private, loopback, or restricted host)."
         _render_box(f"<strong>SSRF / Security Block:</strong> {escape(str(detail))}")
     else:
-        _render_box("No suspicious rules reported.")
+        _render_box(lbl["no_threats"])
 
     # --- Signal Breakdown expander ---
     if rule_hits and rule_hits != ["allowlisted"]:
@@ -184,7 +298,7 @@ def display_results(result: dict) -> None:
             )
 
     # --- AI Explanation ---
-    st.markdown("### AI Explanation")
+    st.markdown(lbl["ai_explanation"])
     explanation = (
         result.get("ai_explanation")
         or result.get("explanation")
@@ -193,32 +307,20 @@ def display_results(result: dict) -> None:
     _render_box(escape(str(explanation)))
 
     # --- Safety Recommendations ---
-    st.markdown("### Safety Recommendations")
+    st.markdown(lbl["safety_recommendations"])
     ai_recs = result.get("recommendations")
     if isinstance(ai_recs, list) and ai_recs:
         rec_text = " ".join(str(item) for item in ai_recs if item)
     elif verdict == "Safe":
-        rec_text = (
-            "No major threats were reported. "
-            "Always verify the website before sharing personal information."
-        )
+        rec_text = lbl["safe_rec"]
     elif verdict == "Suspicious":
-        rec_text = (
-            "Be careful. Avoid entering passwords or financial "
-            "information until the website is verified."
-        )
+        rec_text = lbl["suspicious_rec"]
     elif verdict == "Dangerous":
-        rec_text = "Do not open this website or enter personal information."
+        rec_text = lbl["dangerous_rec"]
     elif verdict == "Needs Review":
-        rec_text = (
-            "The result is inconclusive. Do not share sensitive information until "
-            "the URL has been verified through a trusted source."
-        )
+        rec_text = lbl["needs_review_rec"]
     else:
-        rec_text = (
-            "The security result is unavailable. "
-            "Do not visit the website until it has been checked."
-        )
+        rec_text = lbl["unavailable_rec"]
     _render_box(escape(rec_text))
 
 
@@ -255,23 +357,25 @@ def _normalize_history_rows(history) -> list[dict]:
 
 
 def display_history(history=None) -> None:
-    st.subheader("Scan History")
+    language = str(st.session_state.get("last_language", "en")).lower()
+    lbl = _labels(language)
+    st.subheader(lbl["scan_history"])
 
     rows = _normalize_history_rows(history)
     if not rows:
         rows = _normalize_history_rows(st.session_state.get("scan_history", []))
 
     if not rows:
-        _render_box("No scans performed yet.")
+        _render_box(lbl["no_scans"])
         return
 
     for index, scan in enumerate(rows, start=1):
         _render_box(
-            f'<h4 style="color:#000000;margin:0 0 8px 0;">Scan {index}</h4>'
-            f'<p style="color:#000000;margin:4px 0;"><b>URL:</b> '
+            f'<h4 style="color:#000000;margin:0 0 8px 0;">{lbl["scan_label"]} {index}</h4>'
+            f'<p style="color:#000000;margin:4px 0;"><b>{lbl["url_label"]}:</b> '
             f'{escape(_defang_url(str(scan["URL"])))}</p>'
-            f'<p style="color:#000000;margin:4px 0;"><b>Verdict:</b> '
+            f'<p style="color:#000000;margin:4px 0;"><b>{lbl["verdict_label"]}:</b> '
             f'{escape(str(scan["Verdict"]))}</p>'
-            f'<p style="color:#000000;margin:4px 0;"><b>Risk Score:</b> '
+            f'<p style="color:#000000;margin:4px 0;"><b>{lbl["score_label"]}:</b> '
             f'{escape(str(scan["Risk Score"]))}</p>'
         )
