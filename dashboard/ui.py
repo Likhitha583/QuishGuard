@@ -140,13 +140,15 @@ def _labels(language: str) -> dict[str, str]:
     return _UI_LABELS.get(lang, _UI_LABELS["en"])
 
 BOX_STYLE = """
-background-color: #DFF3FF;
-color: #000000;
-padding: 18px;
-border-radius: 10px;
-border: 1px solid #9CCFE8;
-margin-bottom: 12px;
+background: #FFFFFF;
+color: #263746;
+padding: 10px 13px;
+border-radius: 8px;
+border: 1px solid #E2E8EF;
+margin-bottom: 7px;
 overflow-wrap: anywhere;
+line-height: 1.45;
+font-size: 0.92rem;
 """
 
 # ---------------------------------------------------------------------------
@@ -249,9 +251,9 @@ def _intel_badge(intel_summary: dict) -> None:
         f'border:1px solid #ccc;'
         f'border-left:4px solid {color};'
         f'border-radius:6px;'
-        f'padding:8px 14px;'
-        f'margin-bottom:12px;'
-        f'font-size:0.9em;'
+        f'padding:6px 10px;'
+        f'margin-bottom:8px;'
+        f'font-size:0.84em;'
         f'color:{color};'
         f'">'
         f'<b>{icon} {escape(label)}</b>'
@@ -261,25 +263,6 @@ def _intel_badge(intel_summary: dict) -> None:
     )
 
 
-def _defang_url(url: str) -> str:
-    """Return a defanged version of the URL for safe display."""
-    if not url or url in ("Unavailable",):
-        return url
-    # Replace scheme
-    defanged = re.sub(r"^https://", "hxxps://", url)
-    defanged = re.sub(r"^http://", "hxxp://", defanged)
-    # Replace dots in the host (netloc) portion only
-    try:
-        parsed = urlsplit(url)
-        host = parsed.hostname or ""
-        if host:
-            defanged_host = host.replace(".", "[.]")
-            # Replace only the host part inside the defanged URL
-            defanged = defanged.replace(host, defanged_host, 1)
-    except Exception:
-        pass
-    return defanged
-
 
 # ---------------------------------------------------------------------------
 # Main result display
@@ -288,32 +271,105 @@ def _defang_url(url: str) -> str:
 def display_results(result: dict) -> None:
     language = str(result.get("language", "en")).lower()
     lbl = _labels(language)
-    st.subheader(lbl["detection_results"])
 
-    verdict   = result.get("verdict", "Unavailable")
+    verdict = str(result.get("verdict", "Unavailable"))
     risk_score = result.get("risk_score", "Unavailable")
-    final_url = result.get("final_url") or result.get("url") or "Unavailable"
-    status    = str(result.get("status", "ok")).lower()
+    final_url = (
+        result.get("final_url")
+        or result.get("url")
+        or "Unavailable"
+    )
+    status = str(result.get("status", "ok")).lower()
 
-    # --- Threat Intel Status Badge ---
+    # ---------- Result heading ----------
+    st.markdown("### " + lbl["detection_results"])
+
+    # ---------- Threat intelligence ----------
     intel_summary = result.get("intel_summary") or {}
     _intel_badge(intel_summary)
 
-    # --- Verdict ---
-    st.markdown(lbl["security_verdict"])
-    _render_box(f'<h3 style="color:#000000;margin:0;">{escape(str(verdict))}</h3>')
+    # ---------- Verdict and score ----------
+    verdict_colors = {
+        "Safe": ("#E8F5EE", "#176B55"),
+        "Suspicious": ("#FFF4DD", "#946200"),
+        "Dangerous": ("#FDECEC", "#B42318"),
+        "Needs Review": ("#EEF2FF", "#414FA3"),
+    }
 
-    # --- Risk Score ---
-    st.markdown(lbl["risk_score"])
-    _render_box(f'<h2 style="color:#000000;margin:0;">{escape(str(risk_score))} / 100</h2>')
+    bg, fg = verdict_colors.get(
+        verdict,
+        ("#F1F4F7", "#526477"),
+    )
 
-    # --- Analyzed URL (defanged) ---
-    st.markdown(lbl["analyzed_url"])
-    _render_box(escape(_defang_url(str(final_url))))
+    col1, col2 = st.columns([1.4, 1])
 
-    # --- Detected Security Issues ---
-    st.markdown(lbl["security_issues"])
+    with col1:
+        st.markdown(
+            f"""
+            <div style="
+                background:{bg};
+                border:1px solid {fg}33;
+                border-radius:12px;
+                padding:12px 14px;
+                min-height:82px;">
+                <div style="
+                    color:{fg};
+                    font-size:12px;
+                    font-weight:700;
+                    text-transform:uppercase;
+                    letter-spacing:1px;">
+                    Security verdict
+                </div>
+                <div style="
+                    color:{fg};
+                    font-size:23px;
+                    font-weight:750;
+                    margin-top:5px;">
+                    {escape(verdict)}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        with col2:
+            st.markdown(
+            f"""
+            <div style="
+                background:#FFFFFF;
+                border:1px solid #E7ECF2;
+                border-radius:12px;
+                padding:12px 14px;
+                min-height:82px;">
+                <div style="
+                    color:#8291A1;
+                    font-size:12px;
+                    font-weight:700;
+                    text-transform:uppercase;
+                    letter-spacing:1px;">
+                    Risk score
+                </div>
+                <div style="
+                    color:#172B3A;
+                    font-size:23px;
+                    font-weight:750;
+                    margin-top:5px;">
+                    {escape(str(risk_score))}
+                    <span style="font-size:15px;color:#8291A1;"> / 100</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    # ---------- Analyzed URL ----------
+    st.markdown("**Analyzed URL**")
+    #_render_box(escape(_defang_url(str(final_url))))
+
+    # ---------- Security issues ----------
+    st.markdown("**Detected security signals**")
+
     rule_hits = result.get("rule_hits") or []
+
     block_reason = (
         result.get("block_reason")
         or result.get("reason")
@@ -322,81 +378,158 @@ def display_results(result: dict) -> None:
 
     if rule_hits:
         for rule in rule_hits:
-            _render_box(escape(str(rule)))
+            description = RULE_DESCRIPTIONS.get(
+                rule,
+                str(rule).replace("_", " ").capitalize(),
+            )
+
+            st.markdown(
+                f"""
+                <div style="
+                    background:#FFFFFF;
+                    border:1px solid #E7ECF2;
+                    border-radius:9px;
+                    padding:12px 15px;
+                    margin-bottom:8px;">
+                    <div style="
+                        font-weight:650;
+                        color:#263746;">
+                        {escape(str(rule).replace("_", " ").title())}
+                    </div>
+                    <div style="
+                        color:#718096;
+                        font-size:13px;
+                        margin-top:4px;">
+                        {escape(description)}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
     elif status == "blocked" or bool(result.get("ssrf_blocked")):
-        detail = block_reason or "Blocked by SSRF protection (private, loopback, or restricted host)."
-        _render_box(f"<strong>SSRF / Security Block:</strong> {escape(str(detail))}")
+        detail = (
+            block_reason
+            or "Blocked by SSRF protection."
+        )
+        _render_box(
+            "<strong>Security block:</strong> "
+            + escape(str(detail))
+        )
+
     else:
         _render_box(lbl["no_threats"])
 
-    # --- Signal Breakdown expander ---
-    if rule_hits and rule_hits != ["allowlisted"]:
-        with st.expander("🔍 Signal Breakdown", expanded=False):
+    # ---------- Detailed technical information ----------
+    with st.expander("Technical analysis details", expanded=False):
+
+        if rule_hits and rule_hits != ["allowlisted"]:
+            st.markdown("**Signal breakdown**")
+
             for rule in rule_hits:
                 weight = RULE_WEIGHTS.get(rule, 15)
-                desc   = RULE_DESCRIPTIONS.get(rule, rule.replace("_", " ").capitalize())
-                _render_box(
-                    f'<b>{escape(str(rule))}</b> '
-                    f'<span style="color:#555;">(weight {weight})</span>'
-                    f' — {escape(desc)}'
+                description = RULE_DESCRIPTIONS.get(
+                    rule,
+                    str(rule).replace("_", " ").capitalize(),
                 )
 
-    # --- Redirect analysis ---
-    redirect_analysis = result.get("redirect_analysis") or {}
-    if redirect_analysis:
-        with st.expander("🔗 Redirect Forensics", expanded=False):
-            hops  = redirect_analysis.get("cross_domain_hops", 0)
-            downgrade = redirect_analysis.get("scheme_downgrade", False)
-            risky_ct  = redirect_analysis.get("risky_final_content", False)
-            ct        = redirect_analysis.get("final_content_type", "")
-            _render_box(
-                f"<b>Cross-domain hops:</b> {escape(str(hops))}<br>"
-                f"<b>Scheme downgrade:</b> {'⚠️ Yes' if downgrade else 'No'}<br>"
-                f"<b>Risky final content:</b> {'⚠️ Yes' if risky_ct else 'No'}<br>"
-                f"<b>Final Content-Type:</b> {escape(str(ct)) if ct else 'N/A'}"
+                st.markdown(
+                    f"- **{escape(str(rule))}** "
+                    f"(weight: {weight}) — {escape(description)}"
+                )
+
+        redirect_analysis = result.get("redirect_analysis") or {}
+
+        if redirect_analysis:
+            st.markdown("---")
+            st.markdown("**Redirect analysis**")
+
+            st.write(
+                "Cross-domain hops:",
+                redirect_analysis.get("cross_domain_hops", 0),
+            )
+            st.write(
+                "HTTPS downgrade:",
+                "Yes" if redirect_analysis.get("scheme_downgrade") else "No",
+            )
+            st.write(
+                "Risky final content:",
+                "Yes" if redirect_analysis.get("risky_final_content") else "No",
+            )
+            st.write(
+                "Final content type:",
+                redirect_analysis.get("final_content_type") or "N/A",
             )
 
-    # --- ML Signal ---
-    ml_signal = result.get("ml_signal") or {}
-    if ml_signal.get("available"):
-        with st.expander("🤖 ML Model Signal", expanded=False):
-            prob    = ml_signal.get("prob_phishing", "N/A")
-            label   = ml_signal.get("label", "N/A")
-            version = result.get("model_version") or ml_signal.get("model_version", "unknown")
-            drift   = result.get("feature_drift_warning", False)
-            _render_box(
-                f"<b>Model:</b> {escape(str(version))}<br>"
-                f"<b>Phishing Probability:</b> {escape(str(prob))}<br>"
-                f"<b>Label:</b> {escape(str(label))}<br>"
-                f"<b>Feature Drift Warning:</b> {'⚠️ Yes' if drift else 'No'}"
+        ml_signal = result.get("ml_signal") or {}
+
+        if ml_signal.get("available"):
+            st.markdown("---")
+            st.markdown("**Machine learning signal**")
+
+            st.write(
+                "Model:",
+                result.get("model_version")
+                or ml_signal.get("model_version", "Unknown"),
+            )
+            st.write(
+                "Phishing probability:",
+                ml_signal.get("prob_phishing", "N/A"),
+            )
+            st.write("Model label:", ml_signal.get("label", "N/A"))
+            st.write(
+                "Feature drift warning:",
+                "Yes" if result.get("feature_drift_warning") else "No",
             )
 
-    # --- AI Explanation ---
-    st.markdown(lbl["ai_explanation"])
+    # ---------- AI explanation ----------
+    st.markdown( lbl["ai_explanation"])
+
     explanation = (
         result.get("ai_explanation")
         or result.get("explanation")
         or "AI explanation is not available yet."
     )
+
     _render_box(escape(str(explanation)))
 
-    # --- Safety Recommendations ---
+    # ---------- Recommendations ----------
     st.markdown(lbl["safety_recommendations"])
-    ai_recs = result.get("recommendations")
-    if isinstance(ai_recs, list) and ai_recs:
-        rec_text = " ".join(str(item) for item in ai_recs if item)
-    elif verdict == "Safe":
-        rec_text = lbl["safe_rec"]
-    elif verdict == "Suspicious":
-        rec_text = lbl["suspicious_rec"]
-    elif verdict == "Dangerous":
-        rec_text = lbl["dangerous_rec"]
-    elif verdict == "Needs Review":
-        rec_text = lbl["needs_review_rec"]
-    else:
-        rec_text = lbl["unavailable_rec"]
-    _render_box(escape(rec_text))
 
+    ai_recs = result.get("recommendations")
+
+    if isinstance(ai_recs, list) and ai_recs:
+        for item in ai_recs:
+            if item:
+                st.markdown(
+                    f"""
+                    <div style="
+                        background:#FFFFFF;
+                        border:1px solid #E7ECF2;
+                        border-radius:9px;
+                        padding:12px 15px;
+                        margin-bottom:8px;
+                        color:#263746;">
+                        <span style="color:#176B55;font-weight:700;">✓</span>
+                        &nbsp;{escape(str(item))}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    else:
+        if verdict == "Safe":
+            rec_text = lbl["safe_rec"]
+        elif verdict == "Suspicious":
+            rec_text = lbl["suspicious_rec"]
+        elif verdict == "Dangerous":
+            rec_text = lbl["dangerous_rec"]
+        elif verdict == "Needs Review":
+            rec_text = lbl["needs_review_rec"]
+        else:
+            rec_text = lbl["unavailable_rec"]
+
+        _render_box(escape(rec_text))
 
 # ---------------------------------------------------------------------------
 # History normalization & display
@@ -431,25 +564,37 @@ def _normalize_history_rows(history) -> list[dict]:
 
 
 def display_history(history=None) -> None:
-    language = str(st.session_state.get("last_language", "en")).lower()
+    language = str(
+        st.session_state.get("last_language", "en")
+    ).lower()
+
     lbl = _labels(language)
+
     st.subheader(lbl["scan_history"])
 
     rows = _normalize_history_rows(history)
-    if not rows:
-        rows = _normalize_history_rows(st.session_state.get("scan_history", []))
 
     if not rows:
-        _render_box(lbl["no_scans"])
+        rows = _normalize_history_rows(
+            st.session_state.get("scan_history", [])
+        )
+
+    if not rows:
+        st.info(lbl["no_scans"])
         return
 
+    display_rows = []
+
     for index, scan in enumerate(rows, start=1):
-        _render_box(
-            f'<h4 style="color:#000000;margin:0 0 8px 0;">{lbl["scan_label"]} {index}</h4>'
-            f'<p style="color:#000000;margin:4px 0;"><b>{lbl["url_label"]}:</b> '
-            f'{escape(_defang_url(str(scan["URL"])))}</p>'
-            f'<p style="color:#000000;margin:4px 0;"><b>{lbl["verdict_label"]}:</b> '
-            f'{escape(str(scan["Verdict"]))}</p>'
-            f'<p style="color:#000000;margin:4px 0;"><b>{lbl["score_label"]}:</b> '
-            f'{escape(str(scan["Risk Score"]))}</p>'
-        )
+        display_rows.append({
+            lbl["scan_label"]: index,
+            lbl["url_label"]: scan["URL"],
+            lbl["verdict_label"]: str(scan["Verdict"]),
+            lbl["score_label"]: str(scan["Risk Score"]),
+        })
+
+    st.dataframe(
+        display_rows,
+        use_container_width=True,
+        hide_index=True,
+    )
