@@ -1,0 +1,13 @@
+{
+  "paypal": ["paypal.com"],
+  "google": ["google.com"],
+  "microsoft": ["microsoft.com"],
+  "apple": ["apple.com"],
+  "amazon": ["amazon.com"],
+  "netflix": ["netflix.com"],
+  "instagram": ["instagram.com"],
+  "paytm": ["paytm.com"],
+  "hdfc": ["hdfcbank.com"],
+  "icici": ["icicibank.com"],
+  "sbi": ["sbi.co.in"]
+}

@@ -12,7 +12,9 @@ Changes vs. original:
 """
 from html import escape
 from urllib.parse import urlsplit
+import hashlib
 import streamlit as st
+from translations import t
 
 try:
     from qr_scanner.decoder import decode_qr
@@ -155,6 +157,24 @@ st.markdown(
     }
     [data-testid="stSidebar"] [data-testid="stExpander"] details summary {
         padding: 0.55rem 0.7rem;
+    }
+    /* Keep advanced checkbox help icons in a stable right-aligned column. */
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] {
+        width: 100%;
+        min-height: 34px;
+        margin-bottom: 2px;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] label {
+        width: 100%;
+        min-height: 34px;
+        align-items: center;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] {
+        margin-left: auto !important;
+        flex: 0 0 auto;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"] summary {
+        column-gap: 14px;
     }
 
     /* Inputs */
@@ -319,6 +339,28 @@ if DB_AVAILABLE:
 
 if "scan_history" not in st.session_state:
     st.session_state.scan_history = []
+for _advanced_key, _advanced_default in {
+    "live_threat_intel": True,
+    "advanced_ip": True,
+    "advanced_dns": True,
+    "advanced_ping": True,
+    "advanced_http": True,
+    "advanced_ssl": True,
+    "advanced_redirect": True,
+    "advanced_domain": True,
+    "advanced_brand": True,
+}.items():
+    if _advanced_key not in st.session_state:
+        st.session_state[_advanced_key] = _advanced_default
+for key, value in {
+    "url_running": False,
+    "url_completed_signature": None,
+    "last_result_signature": None,
+    "qr_running": False,
+    "qr_completed_signature": None,
+}.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
 
 def show_status_box(message: str, bg: str, border: str) -> None:
@@ -351,13 +393,13 @@ def show_info(message: str) -> None:
     show_status_box(message, "#DFF3FF", "#9CCFE8")
 
 
-def normalize_url_input(value: str):
+def normalize_url_input(value: str, language: str = "en"):
     if not value or not value.strip():
-        return None, "Please enter a URL."
+        return None, t(language, "enter_url")
 
     cleaned = value.strip()
     if any(char.isspace() for char in cleaned):
-        return None, "URL must not contain spaces."
+        return None, t(language, "url_spaces")
 
     if "://" not in cleaned:
         cleaned = "https://" + cleaned
@@ -365,12 +407,32 @@ def normalize_url_input(value: str):
     try:
         parsed = urlsplit(cleaned)
         if parsed.scheme.lower() not in ("http", "https"):
-            return None, "Only HTTP and HTTPS URLs are supported."
+            return None, t(language, "only_http")
         if not parsed.hostname:
-            return None, "Please enter a valid URL."
+            return None, t(language, "invalid_url")
         return cleaned, None
     except ValueError:
-        return None, "Invalid URL format."
+        return None, t(language, "invalid_format")
+
+
+def build_scan_signature(url: str, language: str, use_live_intel: bool,
+                         ip_check: bool, dns_check: bool, ping_check: bool,
+                         http_check: bool, domain_check: bool, ssl_check: bool,
+                         redirect_check: bool, brand_check: bool) -> str:
+    payload = repr({
+        "url": url,
+        "language": language,
+        "live": use_live_intel,
+        "ip": ip_check,
+        "dns": dns_check,
+        "ping": ping_check,
+        "http": http_check,
+        "domain": domain_check,
+        "ssl": ssl_check,
+        "redirect": redirect_check,
+        "brand": brand_check,
+    })
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def identify_content(data: str) -> str:
@@ -378,12 +440,12 @@ def identify_content(data: str) -> str:
     lowered = cleaned.lower()
 
     if lowered.startswith(("http://", "https://", "www.")):
-        return "URL"
+        return "url"
     if lowered.startswith("upi:"):
-        return "UPI information"
+        return "upi"
     if lowered.startswith("wifi:"):
-        return "Wi-Fi information"
-    return "Plain text"
+        return "wifi"
+    return "plain"
 
 
 def get_ml_signal(url: str) -> dict:
@@ -460,9 +522,20 @@ def analyze_url(
     use_live_intel: bool = False,
     follow_redirects: bool = False,
     use_dns_intel: bool = False,
+    advanced_checks: bool = False,
+    ip_check: bool = False,
+    dns_check: bool = False,
+    ping_check: bool = False,
+    http_check: bool = False,
+    domain_check: bool = False,
+    ssl_check: bool = False,
+    redirect_check: bool = False,
+    brand_check: bool = False,
     language: str = "en",
+    scan_signature: str = "",
 ) -> None:
     if not DETECTION_AVAILABLE:
+        st.session_state.url_running = False
         show_error(
             "Detection module is not connected yet. "
             "Please connect Member 3's detection module."
@@ -476,8 +549,17 @@ def analyze_url(
                 url,
                 ml_result=ml_signal,
                 use_live_intel=use_live_intel,
-                follow_redirects=follow_redirects,
-                use_dns_intel=use_dns_intel,
+                follow_redirects=redirect_check,
+                use_dns_intel=dns_check or ssl_check,
+                advanced_checks=False,
+                ip_check=ip_check,
+                dns_check=dns_check,
+                ping_check=ping_check,
+                http_check=http_check,
+                domain_check=domain_check,
+                ssl_check=ssl_check,
+                redirect_check=redirect_check,
+                brand_check=brand_check,
             )
 
         if not isinstance(result, dict):
@@ -486,11 +568,14 @@ def analyze_url(
 
         result = attach_explanation(result, language=language)
         st.session_state.last_result = result  # cache for language-change rerun
-        show_success("URL analysis completed successfully!")
-        display_results(result)
+        show_success(t(language, "analysis_complete"))
+        st.session_state.url_running = False
+        st.session_state.url_completed_signature = scan_signature
+        st.session_state.last_result_signature = scan_signature
         record_scan(url, result)
 
     except Exception as error:
+        st.session_state.url_running = False
         show_error("Unable to analyze the URL.")
         st.caption(str(error))
 # ---------------------------------------------------------------------------
@@ -530,67 +615,53 @@ st.markdown(
 # Sidebar: advanced options
 with st.sidebar:
     st.markdown("**🛡️ QuishGuard**")
-    st.caption("Cybersecurity scanner")
-    st.divider()
-
-    st.markdown("**Scan settings**")
-    st.sidebar.markdown(
-    "<div style='margin-top: 6px;'></div>",
-    unsafe_allow_html=True
-)
-    with st.expander("Advanced scan options", expanded=False):
-        use_live_intel = st.checkbox(
-            "Live threat intelligence",
-            value=False,
-            help="Use VirusTotal and Google Web Risk when enabled.",
-        )
-
-        if not use_live_intel:
-            st.caption(
-                "Live threat intelligence is disabled. "
-                "Results rely on the other available detection signals."
-            )
-
-        follow_redirects = st.checkbox(
-            "Trace HTTP redirects",
-            value=False,
-            help="Trace a URL through a maximum of five redirect hops.",
-        )
-
-        use_dns_intel = st.checkbox(
-            "DNS and TLS checks",
-            value=False,
-            help="Check DNS records and TLS certificate information.",
-        )
-
-    st.divider()
-    st.sidebar.markdown(
-    "<div style='margin-bottom: 20px;'></div>",
-    unsafe_allow_html=True
-)
-    st.markdown("**Explanation language**")
-    st.sidebar.markdown(
-    "<div style='margin-top: 6px;'></div>",
-    unsafe_allow_html=True
-)
-    language_map = {
-        "English": "en",
-        "తెలుగు": "te",
-        "हिन्दी": "hi",
-    }
-
-    lang_label = st.selectbox(
-        "Choose language",
-        list(language_map.keys()),
-        index=0,
-        label_visibility="collapsed",
+    language_map = {"English": "en", "తెలుగు": "te", "हिन्दी": "hi"}
+    language_labels = list(language_map)
+    current_language_index = list(language_map.values()).index(
+        st.session_state.get("last_language", "en")
     )
-
+    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+    lang_label = st.selectbox(
+        t(st.session_state.get("last_language", "en"), "explanation_language"),
+        language_labels,
+        index=current_language_index,
+        key="language_select",
+    )
     selected_language = language_map[lang_label]
-
     st.divider()
 
-    st.caption("QuishGuard analyses suspicious links. Always verify important websites independently.")
+    st.markdown("**" + t(selected_language, "additional_security_checks") + "**")
+    with st.expander(t(selected_language, "advanced_scan_options"), expanded=False):
+        use_live_intel = st.checkbox(
+            t(selected_language, "live_threat_intelligence"),
+            value=st.session_state.live_threat_intel,
+            key="live_threat_intel",
+            help=t(selected_language, "live_threat_help"),
+        )
+        ip_check = st.checkbox(t(selected_language, "ip_reputation_check"),
+                               value=st.session_state.advanced_ip, key="advanced_ip",
+                               help=t(selected_language, "ip_reputation_help"))
+        dns_check = st.checkbox(t(selected_language, "dns_analysis_check"),
+                                value=st.session_state.advanced_dns, key="advanced_dns",
+                                help=t(selected_language, "dns_analysis_help"))
+        ping_check = st.checkbox(t(selected_language, "ping_check"),
+                                 value=st.session_state.advanced_ping, key="advanced_ping",
+                                 help=t(selected_language, "ping_help"))
+        http_check = st.checkbox(t(selected_language, "http_check"),
+                                 value=st.session_state.advanced_http, key="advanced_http",
+                                 help=t(selected_language, "http_help"))
+        ssl_check = st.checkbox(t(selected_language, "ssl_check"),
+                                value=st.session_state.advanced_ssl, key="advanced_ssl",
+                                help=t(selected_language, "ssl_help"))
+        redirect_check = st.checkbox(t(selected_language, "redirect_check"),
+                                     value=st.session_state.advanced_redirect, key="advanced_redirect",
+                                     help=t(selected_language, "redirect_help"))
+        domain_check = st.checkbox(t(selected_language, "domain_age_check"),
+                                   value=st.session_state.advanced_domain, key="advanced_domain",
+                                   help=t(selected_language, "domain_age_help"))
+        brand_check = st.checkbox(t(selected_language, "brand_check"),
+                                  value=st.session_state.advanced_brand, key="advanced_brand",
+                                  help=t(selected_language, "brand_help"))
 
 # Detect language changes and regenerate explanation for cached result.
 if "last_language" not in st.session_state:
@@ -607,68 +678,94 @@ if st.session_state.last_language != selected_language:
 
 # Main scanner area
 st.markdown(
-    """
-    <div style="
-        text-align:center;
-        color:#718096;
-        font-size:14px;
-        margin-bottom:12px;">
-        Choose how you want to check a suspicious link.
-    </div>
-    """,
+    "<div style='margin-bottom:4px'></div>",
     unsafe_allow_html=True,
 )
 
 tab1, tab2 = st.tabs([
-    "🔗  Check a URL",
-    "📷  Scan a QR code",
+    t(selected_language, "url_tab"),
+    t(selected_language, "qr_tab"),
 ])
 
 # URL scanning tab
 with tab1:
-    st.markdown("**Website URL**")
-    st.caption("Paste the complete URL you want QuishGuard to analyse.")
+    st.markdown("**" + t(selected_language, "website_url") + "**")
+    st.caption(t(selected_language, "url_caption"))
 
     entered_url = st.text_area(
-        "Website URL",
-        placeholder="Example: https://example.com",
+        t(selected_language, "website_url"),
+        placeholder="https://example.com",
         height=72,
         key="url_security_check",
         label_visibility="collapsed",
     )
 
-    if st.button("Check link", key="analyze_url_button", width="stretch"):
-        url, error = normalize_url_input(entered_url)
+    normalized_url, normalize_error = normalize_url_input(entered_url, selected_language)
+    url_signature = build_scan_signature(
+        normalized_url or "",
+        selected_language,
+        use_live_intel,
+        ip_check,
+        dns_check,
+        ping_check,
+        http_check,
+        domain_check,
+        ssl_check,
+        redirect_check,
+        brand_check,
+    ) if normalized_url else ""
+    url_already_scanned = bool(url_signature and
+                                st.session_state.url_completed_signature == url_signature)
+    url_button_disabled = (
+        not normalized_url
+        or url_already_scanned
+        or st.session_state.url_running
+    )
+
+    if st.button(
+        t(selected_language, "check_link"),
+        key="analyze_url_button",
+        width="stretch",
+        disabled=url_button_disabled,
+    ):
+        url, error = normalized_url, normalize_error
 
         if error:
+            st.session_state.qr_running = False
             show_error(error)
         else:
+            st.session_state.url_running = True
             analyze_url(
                 url,
                 use_live_intel=use_live_intel,
-                follow_redirects=follow_redirects,
-                use_dns_intel=use_dns_intel,
+                follow_redirects=redirect_check,
+                use_dns_intel=dns_check or ssl_check,
+                advanced_checks=False,
+                ip_check=ip_check,
+                dns_check=dns_check,
+                ping_check=ping_check,
+                http_check=http_check,
+                domain_check=domain_check,
+                ssl_check=ssl_check,
+                redirect_check=redirect_check,
+                brand_check=brand_check,
                 language=selected_language,
+                scan_signature=url_signature,
             )
 
     st.caption(
-        "Do not open suspicious links just to test them. "
-        "QuishGuard checks the submitted URL using its configured analysis."
+        t(selected_language, "url_safety_caption")
     )
 
 # QR scanning tab
 # QR scanning tab
 with tab2:
-    st.markdown("**QR code image**")
-    st.caption(
-        "Upload a QR code image. QuishGuard will decode it "
-        "and analyse any website link it contains."
-    )
+    st.markdown("**" + t(selected_language, "qr_caption") + "**")
 
     uploaded_file = st.file_uploader(
-        "Choose a QR code image",
+        t(selected_language, "choose_qr"),
         type=["png", "jpg", "jpeg"],
-        help="Select a clear image containing one readable QR code.",
+        help=t(selected_language, "qr_upload_help"),
         label_visibility="collapsed",
         key="qr_code_upload",
     )
@@ -683,7 +780,7 @@ with tab2:
                 font-size: 13px;
                 margin: 5px 0;
             ">
-                QR image selected
+                {t(selected_language, "qr_selected")}
             </div>
             """,
             unsafe_allow_html=True,
@@ -698,10 +795,35 @@ with tab2:
                 width=180,
             )
 
+    qr_signature = ""
+    if uploaded_file is not None:
+        try:
+            uploaded_file.seek(0)
+            qr_bytes = uploaded_file.read()
+            uploaded_file.seek(0)
+            qr_signature = "qr:" + hashlib.sha256(qr_bytes).hexdigest() + ":" + repr({
+                "language": selected_language,
+                "live": use_live_intel,
+                "ip": ip_check,
+                "dns": dns_check,
+                "ping": ping_check,
+                "http": http_check,
+                "domain": domain_check,
+                "ssl": ssl_check,
+                "redirect": redirect_check,
+                "brand": brand_check,
+            })
+        except Exception:
+            qr_signature = ""
+    qr_already_scanned = bool(
+        qr_signature and st.session_state.qr_completed_signature == qr_signature
+    )
+
     if st.button(
-        "Decode & Check QR Code",
+        t(selected_language, "decode_qr"),
         key="scan_qr_button",
         width="stretch",
+        disabled=uploaded_file is None or qr_already_scanned or st.session_state.qr_running,
     ):
         if uploaded_file is None:
             show_error("Please upload a QR code image first.")
@@ -712,40 +834,65 @@ with tab2:
                 show_error(error)
 
             elif not extracted_data:
+                st.session_state.qr_running = False
                 show_error("No readable content found.")
 
             else:
-                show_success("QR code decoded successfully!")
+                st.session_state.qr_running = True
+                show_success(t(selected_language, "qr_decoded"))
 
-                st.markdown("**Extracted content**")
+                st.markdown("**" + t(selected_language, "extracted_content") + "**")
                 show_info(extracted_data)
 
                 content_type = identify_content(extracted_data)
-                st.caption(f"Content type: {content_type}")
+                content_label = t(selected_language, "content_" + content_type)
+                st.caption(t(selected_language, "content_type") + ": " + content_label)
 
-                if content_type == "URL":
+                if content_type == "url":
                     url, validation_error = normalize_url_input(
-                        extracted_data
+                        extracted_data, selected_language
                     )
 
                     if validation_error:
                         show_error(validation_error)
                     else:
-                        st.markdown("**URL extracted from QR code**")
+                        st.markdown("**" + t(selected_language, "qr_url") + "**")
                         show_info(url)
 
                         analyze_url(
                             url,
                             use_live_intel=use_live_intel,
-                            follow_redirects=follow_redirects,
-                            use_dns_intel=use_dns_intel,
+                            follow_redirects=redirect_check,
+                            use_dns_intel=dns_check or ssl_check,
+                            advanced_checks=False,
+                            ip_check=ip_check,
+                            dns_check=dns_check,
+                            ping_check=ping_check,
+                            http_check=http_check,
+                            domain_check=domain_check,
+                            ssl_check=ssl_check,
+                            redirect_check=redirect_check,
+                            brand_check=brand_check,
                             language=selected_language,
+                            scan_signature=qr_signature,
                         )
+                        st.session_state.qr_running = False
+                        st.session_state.qr_completed_signature = qr_signature
+                        st.session_state.last_result_signature = qr_signature
                 else:
+                    st.session_state.qr_running = False
                     show_info(
-                        "This QR code does not contain a supported "
-                        "website URL. It will not be opened."
+                        t(selected_language, "unsupported_qr")
                     )
+
+if (
+    st.session_state.get("last_result")
+    and st.session_state.get("last_result_signature")
+    in (url_signature if 'url_signature' in locals() else "",
+        qr_signature if 'qr_signature' in locals() else "")
+):
+    display_results(st.session_state.last_result)
+
 # Scan history
 st.divider()
 

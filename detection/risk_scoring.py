@@ -169,6 +169,15 @@ def score_url(
     use_live_intel: bool = False,
     follow_redirects: bool = False,
     use_dns_intel: bool = False,
+    advanced_checks: bool = False,
+    ip_check: bool = False,
+    dns_check: bool = False,
+    ping_check: bool = False,
+    http_check: bool = False,
+    domain_check: bool = False,
+    ssl_check: bool = False,
+    redirect_check: bool = False,
+    brand_check: bool = False,
 ) -> dict:
     """
     Full-pipeline URL risk scorer.
@@ -189,6 +198,52 @@ def score_url(
     if status != "ok":
         verdict = "Suspicious" if status == "non_url" else "Dangerous"
         score   = 45 if status == "non_url" else 85
+        advanced_options = {
+            "ip": bool(ip_check),
+            "dns": bool(dns_check),
+            "ping": bool(ping_check),
+            "http": bool(http_check),
+            "domain": bool(domain_check),
+            "ssl": bool(ssl_check),
+            "redirect": bool(redirect_check),
+            "brand": bool(brand_check),
+        }
+        blocked_advanced: dict = {}
+        if status == "blocked":
+            for key in ("dns", "ping", "http", "domain", "ssl", "redirect"):
+                if advanced_options[key]:
+                    blocked_advanced[key if key != "domain" else "domain_age"] = {
+                        "available": False,
+                        "blocked": True,
+                        "status": "Blocked for safety",
+                        "error": "private_or_internal_target",
+                    }
+            if advanced_options["ip"]:
+                try:
+                    from security.ip_intelligence import analyze_ip_intelligence
+                    blocked_advanced["ip"] = analyze_ip_intelligence(str(validation["final_url"]))
+                    blocked_advanced["ip"]["blocked"] = True
+                except Exception as exc:
+                    blocked_advanced["ip"] = {
+                        "available": False, "blocked": True, "ip_addresses": [],
+                        "lookup_status": "error", "errors": [type(exc).__name__],
+                    }
+            if advanced_options["redirect"]:
+                blocked_advanced["redirects"] = {
+                    "available": False, "blocked": True, "status": "Blocked for safety",
+                    "original_url": str(validation["final_url"]),
+                    "chain": [str(validation["final_url"])],
+                    "redirect_count": 0,
+                    "error": "private_or_internal_target",
+                }
+            if advanced_options["brand"]:
+                try:
+                    from security.brand_detection import analyze_brand
+                    blocked_advanced["brand"] = analyze_brand(str(validation["final_url"]))
+                except Exception as exc:
+                    blocked_advanced["brand"] = {
+                        "available": False, "suspicious": False, "error": type(exc).__name__,
+                    }
         return {
             "url":                   raw_url,
             "final_url":             str(validation["final_url"]),
@@ -208,6 +263,9 @@ def score_url(
             "feature_drift_warning": False,
             "allowlisted":           False,
             "denylisted":            False,
+            "advanced_analysis":     blocked_advanced,
+            "advanced_options":      advanced_options,
+            "advanced_checks":       bool(advanced_checks),
         }
 
     final_url   = str(validation["final_url"])
@@ -227,6 +285,84 @@ def score_url(
         except Exception as exc:
             logger.warning("dns_cert check failed: %s", exc)
             dns_intel = {"error": str(exc)}
+
+    # --- 3b. Independent advanced security checks (opt-in) ---
+    advanced_analysis: dict = {}
+    host = str(domain_info.get("host", ""))
+    def enabled(flag: bool) -> bool:
+        return bool(flag or (advanced_checks and not any((
+            ip_check, dns_check, ping_check, http_check, domain_check,
+            ssl_check, redirect_check, brand_check,
+        ))))
+    advanced_options = {
+        "ip": enabled(ip_check),
+        "dns": enabled(dns_check),
+        "ping": enabled(ping_check),
+        "http": enabled(http_check),
+        "domain": enabled(domain_check),
+        "ssl": enabled(ssl_check),
+        "redirect": enabled(redirect_check),
+        "brand": enabled(brand_check),
+    }
+
+    if any(enabled(flag) for flag in (ip_check, dns_check, ping_check, http_check,
+                                      domain_check, ssl_check, redirect_check, brand_check)):
+        resolved_addresses: list[str] = []
+        try:
+            if enabled(dns_check) or (use_dns_intel and not dns_check):
+                from security.dns_analysis import analyze_dns
+                dns_result = analyze_dns(host)
+                advanced_analysis["dns"] = dns_result
+                resolved_addresses = list((dns_result.get("a") or []) + (dns_result.get("aaaa") or []))
+        except Exception as exc:
+            advanced_analysis["dns"] = {"available": False, "resolved": False, "errors": [type(exc).__name__]}
+        try:
+            if enabled(ip_check):
+                from security.ip_intelligence import analyze_ip_intelligence
+                advanced_analysis["ip"] = analyze_ip_intelligence(
+                    final_url, resolved_addresses=resolved_addresses
+                )
+        except Exception as exc:
+            advanced_analysis["ip"] = {"available": False, "ip_addresses": [], "provider_results": [],
+                                       "lookup_status": "error", "errors": [type(exc).__name__]}
+        try:
+            if enabled(ping_check):
+                from security.network_check import ping_host
+                advanced_analysis["ping"] = ping_host(host)
+        except Exception as exc:
+            advanced_analysis["ping"] = {"status": "Error", "reachable": False, "packets_sent": 0,
+                                         "packets_received": 0, "packet_loss": None, "error": type(exc).__name__}
+        try:
+            if enabled(http_check):
+                from security.http_check import check_http
+                advanced_analysis["http"] = check_http(final_url)
+        except Exception as exc:
+            advanced_analysis["http"] = {"available": False, "status_code": None, "error": type(exc).__name__}
+        try:
+            if enabled(domain_check):
+                from security.domain_analysis import analyze_registered_domain
+                advanced_analysis["domain_age"] = analyze_registered_domain(final_url)
+        except Exception as exc:
+            advanced_analysis["domain_age"] = {"available": False, "status": "Registration information unavailable",
+                                               "error": type(exc).__name__}
+        try:
+            if enabled(ssl_check) or (use_dns_intel and not ssl_check):
+                from security.ssl_analysis import analyze_ssl
+                advanced_analysis["ssl"] = analyze_ssl(final_url)
+        except Exception as exc:
+            advanced_analysis["ssl"] = {"available": False, "valid": False, "error": type(exc).__name__}
+        try:
+            if enabled(redirect_check) or follow_redirects:
+                from security.redirect_analysis import analyze_redirects
+                advanced_analysis["redirects"] = analyze_redirects(final_url)
+        except Exception as exc:
+            advanced_analysis["redirects"] = {"available": False, "error": type(exc).__name__}
+        try:
+            if enabled(brand_check):
+                from security.brand_detection import analyze_brand
+                advanced_analysis["brand"] = analyze_brand(final_url)
+        except Exception as exc:
+            advanced_analysis["brand"] = {"available": False, "suspicious": False, "error": type(exc).__name__}
 
     # --- 4. Rule engine ---
     rule_out    = evaluate_rules(final_url, domain_info)
@@ -263,6 +399,36 @@ def score_url(
         if "risky_final_content" not in rule_hits:
             rule_hits.append("risky_final_content")
             rule_points = min(100, rule_points + 35)
+
+    # Supporting evidence from opt-in advanced checks.  These are deliberately
+    # additive but capped, and do not replace the established ML/rule engine.
+    if advanced_analysis:
+        brand = advanced_analysis.get("brand") or {}
+        if brand.get("suspicious") and "brand_impersonation" not in rule_hits:
+            rule_hits.append("brand_impersonation")
+            rule_points = min(100, rule_points + 12)
+
+        domain_age = advanced_analysis.get("domain_age") or {}
+        if domain_age.get("status") == "Recently registered" and "recently_registered_domain" not in rule_hits:
+            rule_hits.append("recently_registered_domain")
+            rule_points = min(100, rule_points + 5)
+
+        ip_intel = advanced_analysis.get("ip") or {}
+        if ip_intel.get("malicious") and "confirmed_malicious_ip" not in rule_hits:
+            rule_hits.append("confirmed_malicious_ip")
+            rule_points = min(100, rule_points + 20)
+
+        redirects = advanced_analysis.get("redirects") or {}
+        if (redirects.get("excessive") or redirects.get("loop") or redirects.get("unsafe_redirect")
+                or redirects.get("scheme_downgrade")) and "advanced_redirect_risk" not in rule_hits:
+            rule_hits.append("advanced_redirect_risk")
+            rule_points = min(100, rule_points + 10)
+
+        ssl = advanced_analysis.get("ssl") or {}
+        if ssl.get("available") and (ssl.get("expired") or not ssl.get("valid")):
+            if "tls_certificate_invalid" not in rule_hits:
+                rule_hits.append("tls_certificate_invalid")
+                rule_points = min(100, rule_points + 8)
 
     # --- 6. ML signal ---
     ml_signal        = normalize_ml_signal(ml_result)
@@ -312,6 +478,9 @@ def score_url(
         "feature_drift_warning": drift_warning,
         "allowlisted":           allowlisted,
         "denylisted":            denylisted,
+        "advanced_analysis":     advanced_analysis,
+        "advanced_options":      advanced_options,
+        "advanced_checks":       bool(advanced_checks),
     }
 
 # ---------------------------------------------------------------------------
