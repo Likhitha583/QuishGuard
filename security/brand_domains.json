@@ -1,13 +1,96 @@
 {
-  "paypal": ["paypal.com"],
-  "google": ["google.com"],
-  "microsoft": ["microsoft.com"],
-  "apple": ["apple.com"],
-  "amazon": ["amazon.com"],
-  "netflix": ["netflix.com"],
-  "instagram": ["instagram.com"],
-  "paytm": ["paytm.com"],
+  "google": [
+    "google.com",
+    "google.co.uk",
+    "google.ca",
+    "google.com.au",
+    "google.co.in",
+    "google.de",
+    "google.fr",
+    "google.co.jp",
+    "google.com.br",
+    "google.com.sg",
+    "google.co.nz",
+    "google.ie",
+    "google.es",
+    "google.it",
+    "google.nl",
+    "googleusercontent.com",
+    "googleapis.com",
+    "gstatic.com",
+    "youtube.com",
+    "youtu.be"
+  ],
+  "microsoft": [
+    "microsoft.com",
+    "microsoftonline.com",
+    "office.com",
+    "outlook.com",
+    "live.com",
+    "windows.com",
+    "azure.com",
+    "xbox.com"
+  ],
+  "paypal": [
+    "paypal.com",
+    "paypal.co.uk",
+    "paypal.com.au",
+    "paypal.ca",
+    "paypal.de",
+    "paypal.fr",
+    "paypal.in",
+    "paypal.me",
+    "paypalobjects.com"
+  ],
+  "amazon": [
+    "amazon.com",
+    "amazon.co.uk",
+    "amazon.de",
+    "amazon.in",
+    "amazon.co.jp",
+    "amazon.com.au",
+    "amazon.com.br",
+    "amazonpay.com",
+    "amazonaws.com"
+  ],
+  "apple": [
+    "apple.com",
+    "apple.co.uk",
+    "apple.com.au",
+    "apple.com.cn",
+    "apple.com.in",
+    "icloud.com",
+    "itunes.com"
+  ],
+  "facebook": [
+    "facebook.com",
+    "facebook.net",
+    "fb.com",
+    "messenger.com"
+  ],
+  "instagram": [
+    "instagram.com",
+    "cdninstagram.com"
+  ],
+  "netflix": [
+    "netflix.com",
+    "netflix.net"
+  ],
+  "adobe": ["adobe.com", "adobesign.com"],
+  "linkedin": ["linkedin.com", "licdn.com"],
+  "spotify": ["spotify.com", "scdn.co"],
+  "dropbox": ["dropbox.com", "dropboxusercontent.com"],
+  "twitter": ["twitter.com", "x.com", "t.co"],
+  "tiktok": ["tiktok.com", "tiktokcdn.com"],
+  "snapchat": ["snapchat.com", "sc-cdn.net"],
+  "steam": ["steampowered.com", "steamcommunity.com"],
+  "stripe": ["stripe.com", "stripe.network"],
+  "coinbase": ["coinbase.com"],
+  "binance": ["binance.com", "binance.us"],
+  "walmart": ["walmart.com", "walmart.ca"],
+  "paytm": ["paytm.com", "paytm.in"],
   "hdfc": ["hdfcbank.com"],
   "icici": ["icicibank.com"],
-  "sbi": ["sbi.co.in"]
+  "sbi": ["sbi.co.in", "onlinesbi.sbi"],
+  "yahoo": ["yahoo.com", "yahoo.co.in", "yahoo.co.uk"]
 }

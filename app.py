@@ -157,24 +157,55 @@ st.markdown(
     }
     [data-testid="stSidebar"] [data-testid="stExpander"] details summary {
         padding: 0.55rem 0.7rem;
-    }
-    /* Keep advanced checkbox help icons in a stable right-aligned column. */
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] {
-        width: 100%;
-        min-height: 34px;
-        margin-bottom: 2px;
-    }
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] label {
-        width: 100%;
-        min-height: 34px;
         align-items: center;
+        column-gap: 0.9rem;
     }
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] {
-        margin-left: auto !important;
+    [data-testid="stSidebar"] [data-testid="stExpander"] details summary > span {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"] details summary > span > span:first-child {
+        order: 2;
         flex: 0 0 auto;
     }
-    [data-testid="stSidebar"] [data-testid="stExpander"] summary {
-        column-gap: 14px;
+    [data-testid="stSidebar"] [data-testid="stExpander"] details summary > span > div {
+        order: 1;
+        margin-right: 0.8rem;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"] summary span {
+        min-width: 0;
+        white-space: normal;
+    }
+    [data-testid="stSidebar"] [data-testid="stSelectbox"] {
+        margin-top: 0.8rem;
+    }
+    [data-testid="stSidebar"] [class*="st-key-qg-help-"] [data-testid="stHorizontalBlock"] {
+        align-items: center;
+        min-height: 2.5rem;
+    }
+    [data-testid="stSidebar"] [class*="st-key-qg-help-"] [data-testid="column"] {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+    [data-testid="stSidebar"] [class*="st-key-qg-help-"] [data-testid="column"]:last-child {
+        justify-content: flex-end;
+    }
+    .qg-help-icon {
+        display: inline-flex;
+        width: 1.25rem;
+        height: 1.25rem;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #A9BAC6;
+        border-radius: 50%;
+        color: #526477;
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1;
+        cursor: help;
     }
 
     /* Inputs */
@@ -282,12 +313,43 @@ st.markdown(
         color: #8291A1;
         font-size: 0.8rem;
     }
+    .st-key-qg-advanced-results [data-testid="stHorizontalBlock"] {
+        align-items: stretch;
+    }
+    .st-key-qg-advanced-results [data-testid="column"] {
+        min-width: 0 !important;
+    }
+    .st-key-qg-advanced-results [data-testid="stVerticalBlockBorderWrapper"] {
+        border-radius: 10px;
+        border-color: var(--qg-border);
+        box-shadow: 0 2px 7px rgba(23, 43, 58, 0.04);
+    }
+    .st-key-qg-advanced-results h4 {
+        min-height: 3.1rem;
+        line-height: 1.2;
+        font-size: 0.96rem !important;
+    }
+    .st-key-qg-advanced-results [data-testid="stExpander"] {
+        margin-top: 0.35rem;
+        border-radius: 7px;
+    }
 
     @media (max-width: 700px) {
         .block-container {
             padding-top: 0.7rem;
             padding-left: 0.8rem;
             padding-right: 0.8rem;
+        }
+    }
+    @media (max-width: 900px) {
+        .st-key-qg-advanced-results [data-testid="stHorizontalBlock"] {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.7rem;
+        }
+        .st-key-qg-advanced-results [data-testid="column"] {
+            width: auto !important;
+            flex: 1 1 auto !important;
         }
     }
     /* QR uploader styling */
@@ -354,10 +416,13 @@ for _advanced_key, _advanced_default in {
         st.session_state[_advanced_key] = _advanced_default
 for key, value in {
     "url_running": False,
+    "url_scan_requested": False,
     "url_completed_signature": None,
     "last_result_signature": None,
     "qr_running": False,
+    "qr_scan_requested": False,
     "qr_completed_signature": None,
+    "qr_scan_result": None,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = value
@@ -415,13 +480,12 @@ def normalize_url_input(value: str, language: str = "en"):
         return None, t(language, "invalid_format")
 
 
-def build_scan_signature(url: str, language: str, use_live_intel: bool,
+def build_scan_signature(url: str, use_live_intel: bool,
                          ip_check: bool, dns_check: bool, ping_check: bool,
                          http_check: bool, domain_check: bool, ssl_check: bool,
                          redirect_check: bool, brand_check: bool) -> str:
     payload = repr({
         "url": url,
-        "language": language,
         "live": use_live_intel,
         "ip": ip_check,
         "dns": dns_check,
@@ -433,6 +497,27 @@ def build_scan_signature(url: str, language: str, use_live_intel: bool,
         "brand": brand_check,
     })
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def build_qr_signature(image_bytes: bytes, use_live_intel: bool,
+                       ip_check: bool, dns_check: bool, ping_check: bool,
+                       http_check: bool, domain_check: bool, ssl_check: bool,
+                       redirect_check: bool, brand_check: bool) -> str:
+    settings = build_scan_signature(
+        "", use_live_intel, ip_check, dns_check, ping_check,
+        http_check, domain_check, ssl_check, redirect_check, brand_check,
+    )
+    return "qr:" + hashlib.sha256(image_bytes).hexdigest() + ":" + settings
+
+
+def request_url_scan() -> None:
+    st.session_state.url_running = True
+    st.session_state.url_scan_requested = True
+
+
+def request_qr_scan() -> None:
+    st.session_state.qr_running = True
+    st.session_state.qr_scan_requested = True
 
 
 def identify_content(data: str) -> str:
@@ -543,7 +628,7 @@ def analyze_url(
         return
 
     try:
-        with st.spinner("Analyzing URL..."):
+        with st.spinner(t(language, "analyzing")):
             ml_signal = get_ml_signal(url)
             result = score_url(
                 url,
@@ -564,6 +649,7 @@ def analyze_url(
 
         if not isinstance(result, dict):
             show_error("Invalid result received from detection module.")
+            st.session_state.url_running = False
             return
 
         result = attach_explanation(result, language=language)
@@ -588,9 +674,8 @@ st.markdown(
     <div style="
         width: 100%;
         text-align: center;
-        padding: 10px 0 14px;
-        margin-bottom: 12px;
-        border-bottom: 1px solid #E1E7ED;
+        padding: 10px 0 8px;
+        margin-bottom: 6px;
     ">
         <h1 style="
             color: #172B3A !important;
@@ -613,55 +698,78 @@ st.markdown(
     unsafe_allow_html=True,
 )
 # Sidebar: advanced options
+language_map = {"English": "en", "తెలుగు": "te", "हिन्दी": "hi"}
+language_labels = list(language_map)
+current_language_index = list(language_map.values()).index(
+    st.session_state.get("last_language", "en")
+)
+selected_language = st.session_state.get("last_language", "en")
+
+
+def sidebar_option_checkbox(label: str, key: str, help_text: str) -> bool:
+    with st.container(key="qg-help-" + key):
+        label_column, help_column = st.columns(
+            [0.9, 0.1], gap="small", vertical_alignment="center"
+        )
+        with label_column:
+            value = st.checkbox(label, key=key)
+        with help_column:
+            safe_help = escape(help_text, quote=True)
+            st.markdown(
+                f'<span class="qg-help-icon" title="{safe_help}" aria-label="{safe_help}">?</span>',
+                unsafe_allow_html=True,
+            )
+    return value
+
+
 with st.sidebar:
-    st.markdown("**🛡️ QuishGuard**")
-    language_map = {"English": "en", "తెలుగు": "te", "हिन्दी": "hi"}
-    language_labels = list(language_map)
-    current_language_index = list(language_map.values()).index(
-        st.session_state.get("last_language", "en")
-    )
-    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+    with st.expander(t(selected_language, "additional_security_checks"), expanded=False):
+        use_live_intel = st.checkbox(
+            t(selected_language, "live_threat_intelligence"),
+            key="live_threat_intel",
+            help=t(selected_language, "live_threat_help"),
+        )
+        ip_check = sidebar_option_checkbox(
+            t(selected_language, "ip_reputation_check"), "advanced_ip",
+            t(selected_language, "ip_reputation_help"),
+        )
+        dns_check = sidebar_option_checkbox(
+            t(selected_language, "dns_analysis_check"), "advanced_dns",
+            t(selected_language, "dns_analysis_help"),
+        )
+        ping_check = sidebar_option_checkbox(
+            t(selected_language, "ping_check"), "advanced_ping",
+            t(selected_language, "ping_help"),
+        )
+        http_check = sidebar_option_checkbox(
+            t(selected_language, "http_check"), "advanced_http",
+            t(selected_language, "http_help"),
+        )
+        ssl_check = sidebar_option_checkbox(
+            t(selected_language, "ssl_check"), "advanced_ssl",
+            t(selected_language, "ssl_help"),
+        )
+        redirect_check = sidebar_option_checkbox(
+            t(selected_language, "redirect_check"), "advanced_redirect",
+            t(selected_language, "redirect_help"),
+        )
+        domain_check = sidebar_option_checkbox(
+            t(selected_language, "domain_age_check"), "advanced_domain",
+            t(selected_language, "domain_age_help"),
+        )
+        brand_check = sidebar_option_checkbox(
+            t(selected_language, "brand_check"), "advanced_brand",
+            t(selected_language, "brand_help"),
+        )
+
+    st.divider()
     lang_label = st.selectbox(
-        t(st.session_state.get("last_language", "en"), "explanation_language"),
+        t(selected_language, "explanation_language"),
         language_labels,
         index=current_language_index,
         key="language_select",
     )
     selected_language = language_map[lang_label]
-    st.divider()
-
-    st.markdown("**" + t(selected_language, "additional_security_checks") + "**")
-    with st.expander(t(selected_language, "advanced_scan_options"), expanded=False):
-        use_live_intel = st.checkbox(
-            t(selected_language, "live_threat_intelligence"),
-            value=st.session_state.live_threat_intel,
-            key="live_threat_intel",
-            help=t(selected_language, "live_threat_help"),
-        )
-        ip_check = st.checkbox(t(selected_language, "ip_reputation_check"),
-                               value=st.session_state.advanced_ip, key="advanced_ip",
-                               help=t(selected_language, "ip_reputation_help"))
-        dns_check = st.checkbox(t(selected_language, "dns_analysis_check"),
-                                value=st.session_state.advanced_dns, key="advanced_dns",
-                                help=t(selected_language, "dns_analysis_help"))
-        ping_check = st.checkbox(t(selected_language, "ping_check"),
-                                 value=st.session_state.advanced_ping, key="advanced_ping",
-                                 help=t(selected_language, "ping_help"))
-        http_check = st.checkbox(t(selected_language, "http_check"),
-                                 value=st.session_state.advanced_http, key="advanced_http",
-                                 help=t(selected_language, "http_help"))
-        ssl_check = st.checkbox(t(selected_language, "ssl_check"),
-                                value=st.session_state.advanced_ssl, key="advanced_ssl",
-                                help=t(selected_language, "ssl_help"))
-        redirect_check = st.checkbox(t(selected_language, "redirect_check"),
-                                     value=st.session_state.advanced_redirect, key="advanced_redirect",
-                                     help=t(selected_language, "redirect_help"))
-        domain_check = st.checkbox(t(selected_language, "domain_age_check"),
-                                   value=st.session_state.advanced_domain, key="advanced_domain",
-                                   help=t(selected_language, "domain_age_help"))
-        brand_check = st.checkbox(t(selected_language, "brand_check"),
-                                  value=st.session_state.advanced_brand, key="advanced_brand",
-                                  help=t(selected_language, "brand_help"))
 
 # Detect language changes and regenerate explanation for cached result.
 if "last_language" not in st.session_state:
@@ -674,7 +782,7 @@ if st.session_state.last_language != selected_language:
         cached = st.session_state.last_result
         cached = attach_explanation(cached, language=selected_language)
         st.session_state.last_result = cached
-        st.rerun()
+    st.rerun()
 
 # Main scanner area
 st.markdown(
@@ -703,7 +811,6 @@ with tab1:
     normalized_url, normalize_error = normalize_url_input(entered_url, selected_language)
     url_signature = build_scan_signature(
         normalized_url or "",
-        selected_language,
         use_live_intel,
         ip_check,
         dns_check,
@@ -722,19 +829,23 @@ with tab1:
         or st.session_state.url_running
     )
 
-    if st.button(
+    st.button(
         t(selected_language, "check_link"),
         key="analyze_url_button",
         width="stretch",
         disabled=url_button_disabled,
-    ):
+        on_click=request_url_scan,
+    )
+
+    if st.session_state.url_scan_requested:
+        st.session_state.url_scan_requested = False
         url, error = normalized_url, normalize_error
 
         if error:
-            st.session_state.qr_running = False
+            st.session_state.url_running = False
             show_error(error)
         else:
-            st.session_state.url_running = True
+            st.session_state.qr_scan_result = None
             analyze_url(
                 url,
                 use_live_intel=use_live_intel,
@@ -752,12 +863,12 @@ with tab1:
                 language=selected_language,
                 scan_signature=url_signature,
             )
+            st.rerun()
 
     st.caption(
         t(selected_language, "url_safety_caption")
     )
 
-# QR scanning tab
 # QR scanning tab
 with tab2:
     st.markdown("**" + t(selected_language, "qr_caption") + "**")
@@ -771,21 +882,7 @@ with tab2:
     )
 
     if uploaded_file is not None:
-        st.markdown(
-            """
-            <div style="
-                text-align: center;
-                color: #176B55;
-                font-weight: 600;
-                font-size: 13px;
-                margin: 5px 0;
-            ">
-                {t(selected_language, "qr_selected")}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
+        st.caption(t(selected_language, "qr_selected"))
         _, preview_col, _ = st.columns([1, 1.4, 1])
 
         with preview_col:
@@ -797,68 +894,57 @@ with tab2:
 
     qr_signature = ""
     if uploaded_file is not None:
-        try:
-            uploaded_file.seek(0)
-            qr_bytes = uploaded_file.read()
-            uploaded_file.seek(0)
-            qr_signature = "qr:" + hashlib.sha256(qr_bytes).hexdigest() + ":" + repr({
-                "language": selected_language,
-                "live": use_live_intel,
-                "ip": ip_check,
-                "dns": dns_check,
-                "ping": ping_check,
-                "http": http_check,
-                "domain": domain_check,
-                "ssl": ssl_check,
-                "redirect": redirect_check,
-                "brand": brand_check,
-            })
-        except Exception:
-            qr_signature = ""
+        qr_signature = build_qr_signature(
+            uploaded_file.getvalue(),
+            use_live_intel,
+            ip_check,
+            dns_check,
+            ping_check,
+            http_check,
+            domain_check,
+            ssl_check,
+            redirect_check,
+            brand_check,
+        )
     qr_already_scanned = bool(
         qr_signature and st.session_state.qr_completed_signature == qr_signature
     )
 
-    if st.button(
+    st.button(
         t(selected_language, "decode_qr"),
         key="scan_qr_button",
         width="stretch",
         disabled=uploaded_file is None or qr_already_scanned or st.session_state.qr_running,
-    ):
-        if uploaded_file is None:
-            show_error("Please upload a QR code image first.")
-        else:
-            extracted_data, error = decode_qr(uploaded_file)
+        on_click=request_qr_scan,
+    )
 
-            if error:
-                show_error(error)
+    if st.session_state.qr_scan_requested:
+        st.session_state.qr_scan_requested = False
+        st.session_state.qr_scan_result = None
+        try:
+            with st.spinner(t(selected_language, "processing_qr")):
+                extracted_data, error = decode_qr(uploaded_file)
 
-            elif not extracted_data:
-                st.session_state.qr_running = False
-                show_error("No readable content found.")
-
+            if error or not extracted_data:
+                st.session_state.qr_scan_result = {
+                    "error": error or t(selected_language, "no_qr_data")
+                }
             else:
-                st.session_state.qr_running = True
-                show_success(t(selected_language, "qr_decoded"))
-
-                st.markdown("**" + t(selected_language, "extracted_content") + "**")
-                show_info(extracted_data)
-
                 content_type = identify_content(extracted_data)
-                content_label = t(selected_language, "content_" + content_type)
-                st.caption(t(selected_language, "content_type") + ": " + content_label)
-
+                scan_details = {
+                    "content": extracted_data,
+                    "content_type": content_type,
+                    "url": "",
+                    "validation_error": "",
+                    "error": "",
+                }
                 if content_type == "url":
                     url, validation_error = normalize_url_input(
                         extracted_data, selected_language
                     )
-
-                    if validation_error:
-                        show_error(validation_error)
-                    else:
-                        st.markdown("**" + t(selected_language, "qr_url") + "**")
-                        show_info(url)
-
+                    scan_details["url"] = url or ""
+                    scan_details["validation_error"] = validation_error or ""
+                    if not validation_error:
                         analyze_url(
                             url,
                             use_live_intel=use_live_intel,
@@ -876,21 +962,33 @@ with tab2:
                             language=selected_language,
                             scan_signature=qr_signature,
                         )
-                        st.session_state.qr_running = False
-                        st.session_state.qr_completed_signature = qr_signature
-                        st.session_state.last_result_signature = qr_signature
-                else:
-                    st.session_state.qr_running = False
-                    show_info(
-                        t(selected_language, "unsupported_qr")
-                    )
+                st.session_state.qr_scan_result = scan_details
+        finally:
+            st.session_state.qr_running = False
+            st.session_state.qr_completed_signature = qr_signature
+        st.rerun()
 
-if (
-    st.session_state.get("last_result")
-    and st.session_state.get("last_result_signature")
-    in (url_signature if 'url_signature' in locals() else "",
-        qr_signature if 'qr_signature' in locals() else "")
-):
+    qr_scan_result = st.session_state.get("qr_scan_result")
+    if qr_scan_result:
+        if qr_scan_result.get("error"):
+            show_error(qr_scan_result["error"])
+        else:
+            show_success(t(selected_language, "qr_decoded"))
+            st.markdown("**" + t(selected_language, "extracted_content") + "**")
+            show_info(qr_scan_result["content"])
+            content_label = t(
+                selected_language, "content_" + qr_scan_result["content_type"]
+            )
+            st.caption(t(selected_language, "content_type") + ": " + content_label)
+            if qr_scan_result.get("url"):
+                st.markdown("**" + t(selected_language, "qr_url") + "**")
+                show_info(qr_scan_result["url"])
+            if qr_scan_result.get("validation_error"):
+                show_error(qr_scan_result["validation_error"])
+            elif qr_scan_result["content_type"] != "url":
+                show_info(t(selected_language, "unsupported_qr"))
+
+if st.session_state.get("last_result"):
     display_results(st.session_state.last_result)
 
 # Scan history

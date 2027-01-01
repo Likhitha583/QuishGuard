@@ -1,6 +1,7 @@
 import sys
 from urllib.parse import urlparse
 import tldextract
+from security.brand_detection import compute_brand_similarity as compute_configured_brand_similarity
 
 
 BRAND_WATCHLIST = (
@@ -42,28 +43,14 @@ def detect_punycode(host: str) -> bool:
     return any(label.startswith("xn--") for label in labels)
 
 
-def compute_brand_similarity(domain: str, watchlist: tuple[str, ...] = BRAND_WATCHLIST) -> dict[str, object]:
-    best_brand = ""
-    best_score = 0.0
-    if not domain:
-        return {"matched_brand": "", "similarity": 0.0, "is_lookalike": False}
-    for brand in watchlist:
-        if domain == brand:
-            continue
-        if brand in domain:
-            score = 0.85
-        else:
-            common = len(set(domain) & set(brand))
-            denom = max(len(domain), len(brand), 1)
-            score = round(common / denom, 2)
-        if score > best_score:
-            best_score = score
-            best_brand = brand
-    return {
-        "matched_brand": best_brand,
-        "similarity": best_score,
-        "is_lookalike": best_score >= 0.75,
-    }
+def compute_brand_similarity(
+    domain: str,
+    watchlist: tuple[str, ...] | None = None,
+    registered_domain: str = "",
+) -> dict[str, object]:
+    return compute_configured_brand_similarity(
+        domain, watchlist, registered_domain=registered_domain
+    )
 
 
 def analyze_domain(url: str) -> dict[str, object]:
@@ -71,7 +58,10 @@ def analyze_domain(url: str) -> dict[str, object]:
     host = str(parts["host"])
     domain = str(parts["domain"])
     punycode = detect_punycode(host)
-    lookalike = compute_brand_similarity(domain)
+    lookalike = compute_brand_similarity(
+        domain,
+        registered_domain=str(parts["registered_domain"]),
+    )
     return {
         **parts,
         "is_punycode": punycode,

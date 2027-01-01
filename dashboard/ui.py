@@ -380,154 +380,224 @@ def _render_advanced_sections_legacy(result: dict, language: str) -> None:
 def _render_advanced_sections(result: dict, language: str) -> None:
     advanced = result.get("advanced_analysis") or {}
     options = result.get("advanced_options") or {}
+    groups = []
+    if options.get("ip") or options.get("dns"):
+        groups.append("ip_dns")
+    if options.get("ping"):
+        groups.append("network")
+    if options.get("http"):
+        groups.append("http")
+    if options.get("domain") or options.get("ssl"):
+        groups.append("domain_ssl")
+    if options.get("redirect") or options.get("brand"):
+        groups.append("redirect_brand")
+    if not groups:
+        return
 
-    ip_data = advanced.get("ip") if options.get("ip") else None
-    dns_data = advanced.get("dns") if options.get("dns") else None
-    if ip_data is not None or dns_data is not None:
-        with st.container(border=True):
-            st.markdown("#### " + t(language, "ip_dns_group"))
-            if ip_data is not None:
-                with st.expander(t(language, "ip_section"), expanded=False):
-                    if ip_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
-                    else:
-                        _status_badge(ip_data.get("lookup_status", "Checked"), language)
-                    st.write("IP:", ip_data.get("detected_ip") or t(language, "no_ip"))
-                    st.write("Type:", ip_data.get("ip_type", t(language, "unknown")))
-                    st.write("Reputation:", ip_data.get("reputation", t(language, "unknown")))
-                    if ip_data.get("abuse_reports") is not None:
-                        st.write("Abuse reports:", ip_data["abuse_reports"])
-                    if ip_data.get("errors"):
-                        st.write("Errors:", "; ".join(str(x) for x in ip_data["errors"]))
-            if dns_data is not None:
-                with st.expander(t(language, "dns_section"), expanded=False):
-                    if dns_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
-                    else:
-                        _status_badge("Resolved" if dns_data.get("resolved") else "Unavailable", language)
-                    ipv4 = dns_data.get("a") or []
-                    ipv6 = dns_data.get("aaaa") or []
-                    if ipv4:
-                        st.write("IPv4:", ", ".join(ipv4))
-                    if ipv6:
-                        st.write("IPv6:", ", ".join(ipv6))
-                    if dns_data.get("ns"):
-                        st.write("Nameservers:", ", ".join(dns_data["ns"]))
-                    if dns_data.get("mx"):
-                        st.write("MX:", ", ".join(dns_data["mx"]))
-                    if dns_data.get("lookup_duration_ms") is not None:
-                        st.write("Lookup (ms):", dns_data["lookup_duration_ms"])
-                    if dns_data.get("errors"):
-                        st.write("Errors:", "; ".join(str(x) for x in dns_data["errors"]))
+    with st.container(key="qg-advanced-results"):
+        for group, column in zip(groups, st.columns(len(groups), gap="small")):
+            with column:
+                with st.container(border=True):
+                    if group == "ip_dns":
+                        st.markdown("#### " + t(language, "ip_dns_group"))
+                        ip_data = advanced.get("ip") if options.get("ip") else None
+                        dns_data = advanced.get("dns") if options.get("dns") else None
+                        _status_badge(
+                            t(language, "status_checked")
+                            if ip_data is not None or dns_data is not None
+                            else t(language, "unavailable"), language,
+                        )
+                        if options.get("ip"):
+                            with st.expander(t(language, "ip_section"), expanded=False):
+                                if ip_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif ip_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    _status_badge(str(ip_data.get("lookup_status") or t(language, "status_checked")), language)
+                                    st.write("IP:", ip_data.get("detected_ip") or t(language, "no_ip"))
+                                    st.write("Type:", ip_data.get("ip_type", t(language, "unknown")))
+                                    st.write("Reputation:", ip_data.get("reputation", t(language, "unknown")))
+                                    if ip_data.get("malicious") is not None:
+                                        st.write(t(language, "malicious_label") + ":", t(language, "yes") if ip_data["malicious"] else t(language, "no"))
+                                    if ip_data.get("abuse_reports") is not None:
+                                        st.write("Abuse reports:", ip_data["abuse_reports"])
+                                    if ip_data.get("provider_results"):
+                                        st.write(t(language, "provider_results_label") + ":", ip_data["provider_results"])
+                                    if ip_data.get("errors"):
+                                        st.write("Errors:", "; ".join(str(x) for x in ip_data["errors"]))
+                        if options.get("dns"):
+                            with st.expander(t(language, "dns_section"), expanded=False):
+                                if dns_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif dns_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    _status_badge(t(language, "status_resolved") if dns_data.get("resolved") else t(language, "unavailable"), language)
+                                    for label, key in (("IPv4:", "a"), ("IPv6:", "aaaa"), ("Nameservers:", "ns"), ("MX:", "mx")):
+                                        if dns_data.get(key):
+                                            st.write(label, ", ".join(dns_data[key]))
+                                    if dns_data.get("lookup_duration_ms") is not None:
+                                        st.write("Lookup (ms):", dns_data["lookup_duration_ms"])
+                                    if dns_data.get("errors"):
+                                        st.write("Errors:", "; ".join(str(x) for x in dns_data["errors"]))
 
-    ping_data = advanced.get("ping") if options.get("ping") else None
-    if ping_data is not None:
-        with st.container(border=True):
-            st.markdown("#### " + t(language, "network_group"))
-            if ping_data is not None:
-                with st.expander(t(language, "ping_section"), expanded=False):
-                    if ping_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
-                    else:
-                        _status_badge(str(ping_data.get("status", "Unknown")), language)
-                        st.write("Target:", ping_data.get("target") or "N/A")
-                        st.write("Packets:", f"{ping_data.get('packets_received', 'N/A')}/{ping_data.get('packets_sent', 'N/A')}")
-                        if ping_data.get("packet_loss") is not None:
-                            st.write("Packet loss:", ping_data["packet_loss"])
-                        if ping_data.get("response_time_ms") is not None:
-                            st.write("Response (ms):", ping_data["response_time_ms"])
-                    if ping_data.get("error"):
-                        st.write("Error:", ping_data["error"])
+                    elif group == "network":
+                        st.markdown("#### " + t(language, "network_group"))
+                        ping_data = advanced.get("ping")
+                        _status_badge(
+                            str(ping_data.get("status") or t(language, "status_checked"))
+                            if ping_data else t(language, "unavailable"), language,
+                        )
+                        with st.expander(t(language, "ping_section"), expanded=False):
+                            if ping_data is None:
+                                _status_badge(t(language, "unavailable"), language)
+                            elif ping_data.get("blocked"):
+                                _status_badge(t(language, "status_blocked"), language)
+                            else:
+                                _status_badge(str(ping_data.get("status", t(language, "unknown"))), language)
+                                st.write("Target:", ping_data.get("target") or "N/A")
+                                st.write("Packets:", f"{ping_data.get('packets_received', 'N/A')}/{ping_data.get('packets_sent', 'N/A')}")
+                                if ping_data.get("packet_loss") is not None:
+                                    st.write("Packet loss:", ping_data["packet_loss"])
+                                if ping_data.get("response_time_ms") is not None:
+                                    st.write("Response (ms):", ping_data["response_time_ms"])
+                            if ping_data and ping_data.get("error"):
+                                st.write("Error:", ping_data["error"])
 
-    http_data = advanced.get("http") if options.get("http") else None
-    if http_data is not None:
-        with st.container(border=True):
-            st.markdown("#### " + t(language, "http_section"))
-            if http_data is not None:
-                with st.expander(t(language, "http_section"), expanded=False):
-                    if http_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
-                    else:
-                        code = http_data.get("status_code")
-                        _status_badge(str(code) if code is not None else "Unavailable", language)
-                        if code is not None:
-                            st.write("HTTP status:", code)
-                        if http_data.get("response_time_ms") is not None:
-                            st.write("Response (ms):", http_data["response_time_ms"])
-                        if http_data.get("final_url"):
-                            st.write("Final URL:", http_data["final_url"])
-                        st.write("Redirect count:", http_data.get("redirect_count", 0))
-                    if http_data.get("error"):
-                        st.write("Error:", http_data["error"])
+                    elif group == "http":
+                        st.markdown("#### " + t(language, "http_group"))
+                        http_data = advanced.get("http")
+                        _status_badge(
+                            str(http_data.get("status_code") or t(language, "status_available"))
+                            if http_data else t(language, "unavailable"), language,
+                        )
+                        with st.expander(t(language, "http_section"), expanded=False):
+                            if http_data is None:
+                                _status_badge(t(language, "unavailable"), language)
+                            elif http_data.get("blocked"):
+                                _status_badge(t(language, "status_blocked"), language)
+                            else:
+                                code = http_data.get("status_code")
+                                _status_badge(str(code) if code is not None else t(language, "unavailable"), language)
+                                if code is not None:
+                                    st.write("HTTP status:", code)
+                                if http_data.get("response_time_ms") is not None:
+                                    st.write("Response (ms):", http_data["response_time_ms"])
+                                if http_data.get("final_url"):
+                                    st.write("Final URL:", http_data["final_url"])
+                                st.write("Redirect count:", http_data.get("redirect_count", 0))
+                            if http_data and http_data.get("error"):
+                                st.write("Error:", http_data["error"])
 
-    domain_data = advanced.get("domain_age") if options.get("domain") else None
-    ssl_data = advanced.get("ssl") if options.get("ssl") else None
-    if domain_data is not None or ssl_data is not None:
-        with st.container(border=True):
-            st.markdown("#### " + t(language, "domain_ssl_group"))
-            if domain_data is not None:
-                with st.expander(t(language, "domain_section"), expanded=False):
-                    if domain_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
-                    else:
-                        _status_badge(str(domain_data.get("status", "Unavailable")), language)
-                        if domain_data.get("registered_domain"):
-                            st.write("Registered domain:", domain_data["registered_domain"])
-                        if domain_data.get("creation_date"):
-                            st.write("Creation date:", domain_data["creation_date"])
-                        if domain_data.get("age_days") is not None:
-                            st.write("Age (days):", domain_data["age_days"])
-                    if domain_data.get("error"):
-                        st.write("Lookup:", domain_data["error"])
-            if ssl_data is not None:
-                with st.expander(t(language, "ssl_section"), expanded=False):
-                    if ssl_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
-                    else:
-                        _status_badge("Valid" if ssl_data.get("valid") else "Unavailable", language)
-                        if ssl_data.get("issuer"):
-                            st.write("Issuer:", ssl_data["issuer"])
-                        if ssl_data.get("expiration"):
-                            st.write("Expiration:", ssl_data["expiration"])
-                        if ssl_data.get("days_remaining") is not None:
-                            st.write("Remaining days:", ssl_data["days_remaining"])
-                        st.write("Hostname:", "Matched" if ssl_data.get("hostname_match") else "Not verified")
-                    if ssl_data.get("error"):
-                        st.write("Error:", ssl_data["error"])
+                    elif group == "domain_ssl":
+                        st.markdown("#### " + t(language, "domain_ssl_group"))
+                        domain_data = advanced.get("domain_age") if options.get("domain") else None
+                        ssl_data = advanced.get("ssl") if options.get("ssl") else None
+                        _status_badge(
+                            t(language, "status_checked")
+                            if domain_data is not None or ssl_data is not None
+                            else t(language, "unavailable"), language,
+                        )
+                        if options.get("domain"):
+                            with st.expander(t(language, "domain_section"), expanded=False):
+                                if domain_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif domain_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    _status_badge(str(domain_data.get("status", t(language, "unavailable"))), language)
+                                    if domain_data.get("registered_domain"):
+                                        st.write("Registered domain:", domain_data["registered_domain"])
+                                    if domain_data.get("creation_date"):
+                                        st.write("Creation date:", domain_data["creation_date"])
+                                    if domain_data.get("age_days") is not None:
+                                        st.write("Age (days):", domain_data["age_days"])
+                                if domain_data and domain_data.get("error"):
+                                    st.write("Lookup:", domain_data["error"])
+                        if options.get("ssl"):
+                            with st.expander(t(language, "ssl_section"), expanded=False):
+                                if ssl_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif ssl_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    _status_badge(t(language, "status_valid") if ssl_data.get("valid") else t(language, "unavailable"), language)
+                                    if ssl_data.get("issuer"):
+                                        st.write("Issuer:", ssl_data["issuer"])
+                                    if ssl_data.get("expiration"):
+                                        st.write("Expiration:", ssl_data["expiration"])
+                                    if ssl_data.get("days_remaining") is not None:
+                                        st.write("Remaining days:", ssl_data["days_remaining"])
+                                    st.write("Hostname:", "Matched" if ssl_data.get("hostname_match") else "Not verified")
+                                if ssl_data and ssl_data.get("error"):
+                                    st.write("Error:", ssl_data["error"])
 
-    redirect_data = advanced.get("redirects") if options.get("redirect") else None
-    brand_data = advanced.get("brand") if options.get("brand") else None
-    if redirect_data is not None or brand_data is not None:
-        with st.container(border=True):
-            st.markdown("#### " + t(language, "redirect_brand_group"))
-            if redirect_data is not None:
-                with st.expander(t(language, "redirect_section"), expanded=False):
-                    if redirect_data.get("blocked"):
-                        _status_badge("Blocked for safety", language)
                     else:
-                        _status_badge("Checked", language)
-                        st.write("Original:", redirect_data.get("original_url") or "N/A")
-                        st.write("Final:", redirect_data.get("final_url") or "N/A")
-                        st.write("Redirect count:", redirect_data.get("redirect_count", 0))
-                        for item in redirect_data.get("chain_status") or []:
-                            if item.get("url"):
-                                st.write(item["url"], f"HTTP {item['status_code']}" if item.get("status_code") else "")
-                    if redirect_data.get("error"):
-                        st.write("Error:", redirect_data["error"])
-            if brand_data is not None:
-                with st.expander(t(language, "brand_section"), expanded=False):
-                    if brand_data.get("suspicious"):
-                        _status_badge("Possible match", language)
-                        st.write("Brand:", brand_data.get("matched_brand") or "N/A")
-                        st.write("Legitimate domain:", brand_data.get("legitimate_domain") or "N/A")
-                        indicators = brand_data.get("similarity_indicators") or []
-                        if indicators:
-                            st.write("Indicators:", ", ".join(indicators))
-                    else:
-                        _status_badge("No strong match", language)
-                    st.write("Scanned domain:", brand_data.get("scanned_domain") or brand_data.get("hostname") or "N/A")
-                    if brand_data.get("explanation"):
-                        st.write("Explanation:", brand_data["explanation"])
+                        st.markdown("#### " + t(language, "redirect_brand_group"))
+                        redirect_data = advanced.get("redirects") if options.get("redirect") else None
+                        brand_data = advanced.get("brand") if options.get("brand") else None
+                        if options.get("brand") and brand_data is not None:
+                            overview = t(language, "status_possible_match") if brand_data.get("suspicious") else t(language, "status_no_match")
+                        elif redirect_data is not None:
+                            overview = t(language, "status_checked")
+                        else:
+                            overview = t(language, "unavailable")
+                        _status_badge(overview, language)
+                        if options.get("redirect"):
+                            with st.expander(t(language, "redirect_section"), expanded=False):
+                                if redirect_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif redirect_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    _status_badge(t(language, "status_checked"), language)
+                                    for label, key in (
+                                        ("Original:", "original_url"), ("Final:", "final_url"),
+                                        ("Original domain:", "original_domain"), ("Final domain:", "final_domain"),
+                                    ):
+                                        if redirect_data.get(key):
+                                            st.write(label, redirect_data[key])
+                                    st.write("Redirect count:", redirect_data.get("redirect_count", 0))
+                                    st.write(t(language, "cross_domain_hops_label") + ":", redirect_data.get("cross_domain_hops", 0))
+                                    st.write(t(language, "https_downgrade_label") + ":", t(language, "yes") if redirect_data.get("scheme_downgrade") else t(language, "no"))
+                                    for item in redirect_data.get("chain_status") or []:
+                                        if item.get("url"):
+                                            st.write(item["url"], f"HTTP {item['status_code']}" if item.get("status_code") else "")
+                                if redirect_data and redirect_data.get("error"):
+                                    st.write("Error:", redirect_data["error"])
+                        if options.get("brand"):
+                            with st.expander(t(language, "brand_section"), expanded=False):
+                                if brand_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                else:
+                                    _status_badge(
+                                        t(language, "status_possible_match")
+                                        if brand_data.get("suspicious")
+                                        else t(language, "status_no_match"), language,
+                                    )
+                                    st.write(
+                                        t(language, "scanned_domain_label") + ":",
+                                        brand_data.get("scanned_domain") or brand_data.get("hostname") or "N/A",
+                                    )
+                                    if brand_data.get("suspicious"):
+                                        st.write(t(language, "brand_label") + ":", brand_data.get("matched_brand") or "N/A")
+                                        st.write(t(language, "registered_domain_label") + ":", brand_data.get("legitimate_domain") or "N/A")
+                                        reasons = brand_data.get("similarity_indicators") or []
+                                        translated_reasons = [
+                                            t(language, "brand_reason_" + reason, reason.replace("_", " "))
+                                            for reason in reasons
+                                        ]
+                                        st.write(t(language, "similarity_reason_label") + ":", ", ".join(translated_reasons) or "N/A")
+                                        if brand_data.get("confidence") is not None:
+                                            st.write(t(language, "confidence_label") + ":", f"{brand_data['confidence']}%")
+                                        st.write(
+                                            t(language, "idn_concern_label") + ":",
+                                            t(language, "yes") if brand_data.get("punycode") or brand_data.get("unicode") else t(language, "no"),
+                                        )
+                                        st.caption(t(language, "brand_match_explanation"))
+                                    else:
+                                        st.caption(t(language, "brand_no_match"))
 
 
 def _intel_badge(intel_summary: dict) -> None:

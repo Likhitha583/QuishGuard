@@ -1,19 +1,85 @@
 import unittest
+from contextlib import nullcontext
+from unittest.mock import patch
 
+from dashboard.ui import _render_advanced_sections
 from security.brand_detection import analyze_brand
 from security.ip_intelligence import analyze_ip_intelligence
 from detection.risk_scoring import score_url
+from url_analysis.domain_analysis import analyze_domain
 
 
 class TestBrandDetection(unittest.TestCase):
-    def test_paypal_typosquat(self):
+    def test_character_substitution_and_edit_distance(self):
         result = analyze_brand("https://paypa1.com/login")
         self.assertTrue(result["suspicious"])
         self.assertEqual(result["matched_brand"], "paypal")
+        self.assertIn("character_substitution", result["similarity_indicators"])
+        self.assertGreater(result["confidence"], 80)
 
-    def test_legitimate_paypal_domain(self):
-        result = analyze_brand("https://paypal.com/login")
-        self.assertFalse(result["suspicious"])
+        missing_character = analyze_brand("https://paypl.com")
+        self.assertTrue(missing_character["suspicious"])
+        self.assertIn("edit_distance", missing_character["similarity_indicators"])
+
+        extra_character = analyze_brand("https://paypall.com")
+        self.assertTrue(extra_character["suspicious"])
+
+    def test_legitimate_domains_and_subdomains_are_not_flagged(self):
+        for url in (
+            "https://paypal.com/login",
+            "https://login.paypal.com",
+            "https://mail.google.com",
+            "https://google.co.uk",
+            "https://googleusercontent.com",
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(analyze_brand(url)["suspicious"])
+
+    def test_hyphenated_brand_lure_and_misleading_subdomain(self):
+        hyphenated = analyze_brand("https://paypal-secure.com")
+        self.assertTrue(hyphenated["suspicious"])
+        self.assertIn("hyphenated_brand", hyphenated["similarity_indicators"])
+        self.assertIn("suspicious_brand_keyword", hyphenated["similarity_indicators"])
+
+        concatenated_lure = analyze_brand("https://paypallogin.com")
+        self.assertTrue(concatenated_lure["suspicious"])
+        self.assertIn("suspicious_brand_keyword", concatenated_lure["similarity_indicators"])
+
+        deceptive_subdomain = analyze_brand("https://paypal.com.evil.com")
+        self.assertTrue(deceptive_subdomain["suspicious"])
+        self.assertEqual(deceptive_subdomain["scanned_domain"], "evil.com")
+        self.assertIn("misleading_subdomain", deceptive_subdomain["similarity_indicators"])
+
+        brand_subdomain = analyze_brand("https://paypal.evil.com")
+        self.assertTrue(brand_subdomain["suspicious"])
+
+        lookalike_subdomain = analyze_brand("https://paypa1.evil.example")
+        self.assertTrue(lookalike_subdomain["suspicious"])
+        self.assertIn("character_substitution", lookalike_subdomain["similarity_indicators"])
+        self.assertIn("misleading_subdomain", lookalike_subdomain["similarity_indicators"])
+
+    def test_idn_homograph_and_url_path_are_handled_separately(self):
+        homograph = analyze_brand("https://xn--ypal-43d9g.com")
+        self.assertTrue(homograph["suspicious"])
+        self.assertIn("idn_homograph", homograph["similarity_indicators"])
+
+        unicode_homograph = analyze_brand("https://\u0440\u0430ypal.com")
+        self.assertTrue(unicode_homograph["suspicious"])
+        self.assertIn("idn_homograph", unicode_homograph["similarity_indicators"])
+
+        path_only = analyze_brand("https://example.com/paypal-login")
+        self.assertFalse(path_only["suspicious"])
+        self.assertEqual(path_only["explanation"], "No strong impersonation match.")
+
+    def test_brand_check_is_connected_to_url_scanning(self):
+        result = score_url("https://paypa1.com", brand_check=True)
+        self.assertTrue(result["advanced_options"]["brand"])
+        self.assertTrue(result["advanced_analysis"]["brand"]["suspicious"])
+
+    def test_shared_similarity_does_not_flag_unrelated_domains(self):
+        self.assertFalse(analyze_domain("https://example.com")["lookalike"]["is_lookalike"])
+        self.assertFalse(analyze_domain("https://paypal.com")["lookalike"]["is_lookalike"])
+        self.assertTrue(analyze_domain("https://paypa1.com")["lookalike"]["is_lookalike"])
 
 
 class TestIpIntelligence(unittest.TestCase):
@@ -69,7 +135,7 @@ class TestUiStateDefaults(unittest.TestCase):
         ):
             self.assertIn(f'"{key}": True', app_source)
 
-    def test_five_vertical_result_sections_are_present(self):
+    def test_five_result_groups_use_responsive_columns(self):
         with open("dashboard/ui.py", "r", encoding="utf-8") as source_file:
             ui_source = source_file.read()
         for key in (
@@ -80,6 +146,107 @@ class TestUiStateDefaults(unittest.TestCase):
             '"redirect_brand_group"',
         ):
             self.assertIn(key, ui_source)
+        self.assertIn("st.columns(len(groups), gap=\"small\")", ui_source)
+
+        with open("app.py", "r", encoding="utf-8") as source_file:
+            app_source = source_file.read()
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", app_source)
+
+
+class TestAdvancedResultsLayout(unittest.TestCase):
+    def _mock_streamlit(self):
+        return (
+            patch("dashboard.ui.st.columns"),
+            patch("dashboard.ui.st.container", side_effect=lambda **kwargs: nullcontext()),
+            patch("dashboard.ui.st.expander", side_effect=lambda *args, **kwargs: nullcontext()),
+            patch("dashboard.ui.st.markdown"),
+            patch("dashboard.ui.st.write"),
+            patch("dashboard.ui.st.caption"),
+            patch("dashboard.ui._status_badge"),
+        )
+
+    def test_all_enabled_features_render_five_equal_columns(self):
+        mocks = self._mock_streamlit()
+        with mocks[0] as columns, mocks[1], mocks[2], mocks[3], mocks[4], mocks[5], mocks[6]:
+            columns.return_value = [nullcontext() for _ in range(5)]
+            _render_advanced_sections({
+                "advanced_options": {
+                    "ip": True, "dns": True, "ping": True, "http": True,
+                    "domain": True, "ssl": True, "redirect": True, "brand": True,
+                },
+                "advanced_analysis": {},
+            }, "en")
+            columns.assert_called_once_with(5, gap="small")
+
+    def test_disabled_features_do_not_create_result_groups(self):
+        mocks = self._mock_streamlit()
+        with mocks[0] as columns, mocks[1], mocks[2] as expander, mocks[3], mocks[4], mocks[5], mocks[6]:
+            columns.return_value = [nullcontext()]
+            _render_advanced_sections({
+                "advanced_options": {
+                    "ip": False, "dns": False, "ping": False, "http": False,
+                    "domain": False, "ssl": False, "redirect": False, "brand": True,
+                },
+                "advanced_analysis": {"brand": {"suspicious": False}},
+            }, "en")
+            columns.assert_called_once_with(1, gap="small")
+            self.assertEqual(
+                [call.args[0] for call in expander.call_args_list],
+                ["Brand Impersonation Analysis"],
+            )
+
+
+class TestUrlScanButtonLifecycle(unittest.TestCase):
+    def test_scan_disables_until_url_or_scan_option_changes(self):
+        from streamlit.testing.v1 import AppTest
+
+        def fake_score(url, **kwargs):
+            options = {
+                name: bool(kwargs.get(name + "_check", False))
+                for name in ("ip", "dns", "ping", "http", "domain", "ssl", "redirect", "brand")
+            }
+            return {
+                "url": url,
+                "final_url": url,
+                "status": "ok",
+                "risk_score": 0,
+                "verdict": "Safe",
+                "rule_hits": [],
+                "intel_summary": {"status": "off", "freshness": "mocked"},
+                "advanced_analysis": {},
+                "advanced_options": options,
+                "ml_signal": {"available": False},
+            }
+
+        with (
+            patch("detection.risk_scoring.score_url", side_effect=fake_score) as score,
+            patch("ml_model.predict.predict_phishing", return_value={"available": False, "prob_phishing": 0.0}),
+            patch("genai.explanation.generate_explanation", return_value={"explanation": "test", "recommendations": []}),
+            patch("database.history.init_db"),
+            patch("database.history.save_scan"),
+            patch("database.history.get_recent_scans", return_value=[]),
+        ):
+            app = AppTest.from_file("app.py").run()
+            self.assertTrue(app.button(key="analyze_url_button").disabled)
+            app.text_area(key="url_security_check").set_value("https://first.example").run()
+            self.assertFalse(app.button(key="analyze_url_button").disabled)
+
+            app.button(key="analyze_url_button").click().run()
+            self.assertEqual(score.call_count, 1)
+            self.assertTrue(app.button(key="analyze_url_button").disabled)
+
+            app.run()
+            self.assertEqual(score.call_count, 1)
+            self.assertTrue(app.button(key="analyze_url_button").disabled)
+
+            app.session_state["advanced_brand"] = False
+            app.run()
+            self.assertFalse(app.button(key="analyze_url_button").disabled)
+            self.assertEqual(score.call_count, 1)
+
+            app.text_area(key="url_security_check").set_value("https://second.example").run()
+            self.assertFalse(app.button(key="analyze_url_button").disabled)
+            self.assertEqual(score.call_count, 1)
 
 
 if __name__ == "__main__":
