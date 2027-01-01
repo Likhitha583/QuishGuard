@@ -181,33 +181,54 @@ st.markdown(
     [data-testid="stSidebar"] [data-testid="stSelectbox"] {
         margin-top: 0.8rem;
     }
-    [data-testid="stSidebar"] [class*="st-key-qg-help-"] [data-testid="stHorizontalBlock"] {
-        align-items: center;
-        min-height: 2.5rem;
-    }
-    [data-testid="stSidebar"] [class*="st-key-qg-help-"] [data-testid="column"] {
-        display: flex;
-        align-items: center;
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] {
+        position: relative;
+        width: 100% !important;
         min-width: 0;
     }
-    [data-testid="stSidebar"] [class*="st-key-qg-help-"] [data-testid="column"]:last-child {
-        justify-content: flex-end;
+    [data-testid="stSidebar"] [data-testid="stElementContainer"][class*="st-key-advanced_"],
+    [data-testid="stSidebar"] [data-testid="stElementContainer"][class*="st-key-live_threat_intel"] {
+        width: 100% !important;
+        min-width: 0;
     }
-    .qg-help-icon {
-        display: inline-flex;
-        width: 1.25rem;
-        height: 1.25rem;
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] label {
+        width: 100%;
+        min-height: 24px;
+        display: flex !important;
         align-items: center;
-        justify-content: center;
-        border: 1px solid #A9BAC6;
-        border-radius: 50%;
-        color: #526477;
-        font-size: 0.75rem;
-        font-weight: 700;
-        line-height: 1;
-        cursor: help;
+        column-gap: 8px;
+        padding-right: 1.7rem;
     }
-
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] label > span {
+        width: 16px !important;
+        height: 16px !important;
+        min-width: 16px !important;
+        min-height: 16px !important;
+        max-width: 16px !important;
+        max-height: 16px !important;
+        flex: 0 0 16px !important;
+        aspect-ratio: 1 / 1;
+        position: relative;
+        top: -2px;
+        align-self: center;
+        box-sizing: border-box;
+        overflow: hidden;
+        border-radius: 2px;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] > label > div {
+        flex: 1 1 0% !important;
+        min-width: 0;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] > label {
+        position: static !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] {
+        position: absolute;
+        top: 50%;
+        right: 0.15rem;
+        z-index: 2;
+        transform: translateY(-50%);
+    }
     /* Inputs */
     .stTextInput input,
     .stTextArea textarea,
@@ -333,6 +354,25 @@ st.markdown(
         margin-top: 0.35rem;
         border-radius: 7px;
     }
+    .st-key-qg-advanced-results,
+    .st-key-qg-advanced-results [data-testid="stMarkdownContainer"],
+    .st-key-qg-advanced-results [data-testid="stExpander"] {
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+    }
+    .st-key-qg-advanced-results [data-testid="stMarkdownContainer"] p {
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+    }
+    .st-key-qg-advanced-results code {
+        white-space: pre-wrap;
+        word-break: normal;
+        overflow-wrap: anywhere;
+    }
 
     @media (max-width: 700px) {
         .block-container {
@@ -350,6 +390,11 @@ st.markdown(
         .st-key-qg-advanced-results [data-testid="column"] {
             width: auto !important;
             flex: 1 1 auto !important;
+        }
+    }
+    @media (max-width: 600px) {
+        .st-key-qg-advanced-results [data-testid="stHorizontalBlock"] {
+            grid-template-columns: minmax(0, 1fr);
         }
     }
     /* QR uploader styling */
@@ -707,27 +752,14 @@ selected_language = st.session_state.get("last_language", "en")
 
 
 def sidebar_option_checkbox(label: str, key: str, help_text: str) -> bool:
-    with st.container(key="qg-help-" + key):
-        label_column, help_column = st.columns(
-            [0.9, 0.1], gap="small", vertical_alignment="center"
-        )
-        with label_column:
-            value = st.checkbox(label, key=key)
-        with help_column:
-            safe_help = escape(help_text, quote=True)
-            st.markdown(
-                f'<span class="qg-help-icon" title="{safe_help}" aria-label="{safe_help}">?</span>',
-                unsafe_allow_html=True,
-            )
-    return value
+    return st.checkbox(label, key=key, help=help_text)
 
 
 with st.sidebar:
-    with st.expander(t(selected_language, "additional_security_checks"), expanded=False):
-        use_live_intel = st.checkbox(
-            t(selected_language, "live_threat_intelligence"),
-            key="live_threat_intel",
-            help=t(selected_language, "live_threat_help"),
+    with st.expander(t(selected_language, "advanced_scan_options"), expanded=False):
+        use_live_intel = sidebar_option_checkbox(
+            t(selected_language, "live_threat_intelligence"), "live_threat_intel",
+            t(selected_language, "live_threat_help"),
         )
         ip_check = sidebar_option_checkbox(
             t(selected_language, "ip_reputation_check"), "advanced_ip",

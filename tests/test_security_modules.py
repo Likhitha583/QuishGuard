@@ -2,7 +2,7 @@ import unittest
 from contextlib import nullcontext
 from unittest.mock import patch
 
-from dashboard.ui import _render_advanced_sections
+from dashboard.ui import _provider_text, _render_advanced_sections, _render_provider_results
 from security.brand_detection import analyze_brand
 from security.ip_intelligence import analyze_ip_intelligence
 from detection.risk_scoring import score_url
@@ -135,7 +135,7 @@ class TestUiStateDefaults(unittest.TestCase):
         ):
             self.assertIn(f'"{key}": True', app_source)
 
-    def test_five_result_groups_use_responsive_columns(self):
+    def test_four_result_groups_use_responsive_columns(self):
         with open("dashboard/ui.py", "r", encoding="utf-8") as source_file:
             ui_source = source_file.read()
         for key in (
@@ -152,6 +152,27 @@ class TestUiStateDefaults(unittest.TestCase):
             app_source = source_file.read()
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", app_source)
 
+    def test_advanced_results_wrap_text_without_breaking_words(self):
+        with open("app.py", "r", encoding="utf-8") as source_file:
+            app_source = source_file.read()
+        self.assertIn("overflow-wrap: break-word;", app_source)
+        self.assertIn("word-break: normal;", app_source)
+        self.assertNotIn("word-break: break-all;", app_source)
+        self.assertIn("@media (max-width: 600px)", app_source)
+        self.assertIn("grid-template-columns: minmax(0, 1fr);", app_source)
+
+    def test_sidebar_checkboxes_are_fixed_square_and_centered(self):
+        with open("app.py", "r", encoding="utf-8") as source_file:
+            app_source = source_file.read()
+        self.assertIn('t(selected_language, "advanced_scan_options")', app_source)
+        self.assertIn("aspect-ratio: 1 / 1;", app_source)
+        self.assertIn("width: 16px !important;", app_source)
+        self.assertIn("height: 16px !important;", app_source)
+        self.assertIn("flex: 0 0 16px !important;", app_source)
+        self.assertIn("align-items: center;", app_source)
+        self.assertIn("top: 50%;", app_source)
+        self.assertIn("transform: translateY(-50%);", app_source)
+
 
 class TestAdvancedResultsLayout(unittest.TestCase):
     def _mock_streamlit(self):
@@ -165,10 +186,10 @@ class TestAdvancedResultsLayout(unittest.TestCase):
             patch("dashboard.ui._status_badge"),
         )
 
-    def test_all_enabled_features_render_five_equal_columns(self):
+    def test_all_enabled_features_render_four_equal_columns(self):
         mocks = self._mock_streamlit()
-        with mocks[0] as columns, mocks[1], mocks[2], mocks[3], mocks[4], mocks[5], mocks[6]:
-            columns.return_value = [nullcontext() for _ in range(5)]
+        with mocks[0] as columns, mocks[1], mocks[2] as expander, mocks[3], mocks[4], mocks[5], mocks[6]:
+            columns.return_value = [nullcontext() for _ in range(4)]
             _render_advanced_sections({
                 "advanced_options": {
                     "ip": True, "dns": True, "ping": True, "http": True,
@@ -176,7 +197,10 @@ class TestAdvancedResultsLayout(unittest.TestCase):
                 },
                 "advanced_analysis": {},
             }, "en")
-            columns.assert_called_once_with(5, gap="small")
+            columns.assert_called_once_with(4, gap="small")
+            expanders = [call.args[0] for call in expander.call_args_list]
+            self.assertIn("Network Reachability", expanders)
+            self.assertIn("HTTP Availability", expanders)
 
     def test_disabled_features_do_not_create_result_groups(self):
         mocks = self._mock_streamlit()
@@ -194,6 +218,65 @@ class TestAdvancedResultsLayout(unittest.TestCase):
                 [call.args[0] for call in expander.call_args_list],
                 ["Brand Impersonation Analysis"],
             )
+
+    def test_http_only_renders_in_network_group_without_ping_details(self):
+        mocks = self._mock_streamlit()
+        with mocks[0] as columns, mocks[1], mocks[2] as expander, mocks[3], mocks[4], mocks[5], mocks[6]:
+            columns.return_value = [nullcontext()]
+            _render_advanced_sections({
+                "advanced_options": {
+                    "ip": False, "dns": False, "ping": False, "http": True,
+                    "domain": False, "ssl": False, "redirect": False, "brand": False,
+                },
+                "advanced_analysis": {
+                    "ping": {"status": "ok"},
+                    "http": {"status_code": 200},
+                },
+            }, "en")
+            columns.assert_called_once_with(1, gap="small")
+            self.assertEqual(
+                [call.args[0] for call in expander.call_args_list],
+                ["HTTP Availability"],
+            )
+
+    def test_ping_only_renders_without_http_details(self):
+        mocks = self._mock_streamlit()
+        with mocks[0] as columns, mocks[1], mocks[2] as expander, mocks[3], mocks[4], mocks[5], mocks[6]:
+            columns.return_value = [nullcontext()]
+            _render_advanced_sections({
+                "advanced_options": {
+                    "ip": False, "dns": False, "ping": True, "http": False,
+                    "domain": False, "ssl": False, "redirect": False, "brand": False,
+                },
+                "advanced_analysis": {
+                    "ping": {"status": "ok"},
+                    "http": {"status_code": 200},
+                },
+            }, "en")
+            columns.assert_called_once_with(1, gap="small")
+            self.assertEqual(
+                [call.args[0] for call in expander.call_args_list],
+                ["Network Reachability"],
+            )
+
+    def test_provider_results_are_readable_and_html_is_removed(self):
+        with patch("dashboard.ui.st.markdown") as markdown:
+            _render_provider_results([{
+                "provider": "<b>VirusTotal</b>",
+                "status": "<span>ok</span>",
+                "error": "<p>Lookup failed</p><script>secret()</script>",
+            }])
+
+        rendered = "\n".join(call.args[0] for call in markdown.call_args_list)
+        self.assertIn("VirusTotal", rendered)
+        self.assertIn("**Status:** ok", rendered)
+        self.assertIn("**Error:** Lookup failed", rendered)
+        self.assertNotIn("<b>", rendered)
+        self.assertNotIn("<span>", rendered)
+        self.assertNotIn("<p>", rendered)
+        self.assertNotIn("secret()", rendered)
+        self.assertEqual(_provider_text("&lt;span&gt;blocked&lt;/span&gt;"), "blocked")
+        self.assertEqual(_provider_text("Unbroken technical value"), "Unbroken technical value")
 
 
 class TestUrlScanButtonLifecycle(unittest.TestCase):

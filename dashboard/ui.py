@@ -14,8 +14,11 @@ New features:
 """
 from __future__ import annotations
 
+import json
 import re
-from html import escape
+from html import escape, unescape
+from html.parser import HTMLParser
+from typing import Any
 from urllib.parse import urlsplit
 
 import streamlit as st
@@ -192,6 +195,68 @@ def _render_box(content_html: str) -> None:
         f'<div style="{BOX_STYLE}">{content_html}</div>',
         unsafe_allow_html=True,
     )
+
+
+class _ProviderHTMLText(HTMLParser):
+    _BLOCK_TAGS = {"address", "article", "br", "div", "li", "p", "section", "tr"}
+    _HIDDEN_TAGS = {"iframe", "object", "script", "style"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden_tag: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.hidden_tag:
+            return
+        if tag in self._HIDDEN_TAGS:
+            self.hidden_tag = tag
+        elif tag in self._BLOCK_TAGS:
+            self.parts.append("\n")
+        else:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.hidden_tag:
+            if tag == self.hidden_tag:
+                self.hidden_tag = None
+            return
+        if tag in self._BLOCK_TAGS:
+            self.parts.append("\n")
+        else:
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if not self.hidden_tag:
+            self.parts.append(data)
+
+
+def _provider_text(value: object) -> str:
+    raw = (
+        json.dumps(value, ensure_ascii=False, default=str)
+        if isinstance(value, (dict, list, tuple))
+        else str(value)
+    )
+    parser = _ProviderHTMLText()
+    parser.feed(unescape(raw))
+    parser.close()
+    return re.sub(r"[ \t\f\v]+", " ", "".join(parser.parts)).strip()
+
+
+def _render_provider_results(results: list[Any]) -> None:
+    for result in results:
+        if not isinstance(result, dict):
+            st.markdown(escape(_provider_text(result)))
+            continue
+
+        provider = _provider_text(result.get("provider") or "Provider")
+        st.markdown(f"**{escape(provider)}**")
+        for key, value in result.items():
+            if key == "provider":
+                continue
+            label = _provider_text(key).replace("_", " ").title()
+            text = _provider_text(value)
+            st.markdown(f"**{escape(label)}:** {escape(text)}")
 
 
 def _status_badge(status: str, language: str = "en") -> None:
@@ -383,10 +448,8 @@ def _render_advanced_sections(result: dict, language: str) -> None:
     groups = []
     if options.get("ip") or options.get("dns"):
         groups.append("ip_dns")
-    if options.get("ping"):
+    if options.get("ping") or options.get("http"):
         groups.append("network")
-    if options.get("http"):
-        groups.append("http")
     if options.get("domain") or options.get("ssl"):
         groups.append("domain_ssl")
     if options.get("redirect") or options.get("brand"):
@@ -423,7 +486,8 @@ def _render_advanced_sections(result: dict, language: str) -> None:
                                     if ip_data.get("abuse_reports") is not None:
                                         st.write("Abuse reports:", ip_data["abuse_reports"])
                                     if ip_data.get("provider_results"):
-                                        st.write(t(language, "provider_results_label") + ":", ip_data["provider_results"])
+                                        st.markdown("**" + escape(t(language, "provider_results_label")) + "**")
+                                        _render_provider_results(ip_data["provider_results"])
                                     if ip_data.get("errors"):
                                         st.write("Errors:", "; ".join(str(x) for x in ip_data["errors"]))
                         if options.get("dns"):
@@ -444,51 +508,47 @@ def _render_advanced_sections(result: dict, language: str) -> None:
 
                     elif group == "network":
                         st.markdown("#### " + t(language, "network_group"))
-                        ping_data = advanced.get("ping")
+                        ping_data = advanced.get("ping") if options.get("ping") else None
+                        http_data = advanced.get("http") if options.get("http") else None
                         _status_badge(
-                            str(ping_data.get("status") or t(language, "status_checked"))
-                            if ping_data else t(language, "unavailable"), language,
+                            t(language, "status_checked")
+                            if ping_data is not None or http_data is not None
+                            else t(language, "unavailable"), language,
                         )
-                        with st.expander(t(language, "ping_section"), expanded=False):
-                            if ping_data is None:
-                                _status_badge(t(language, "unavailable"), language)
-                            elif ping_data.get("blocked"):
-                                _status_badge(t(language, "status_blocked"), language)
-                            else:
-                                _status_badge(str(ping_data.get("status", t(language, "unknown"))), language)
-                                st.write("Target:", ping_data.get("target") or "N/A")
-                                st.write("Packets:", f"{ping_data.get('packets_received', 'N/A')}/{ping_data.get('packets_sent', 'N/A')}")
-                                if ping_data.get("packet_loss") is not None:
-                                    st.write("Packet loss:", ping_data["packet_loss"])
-                                if ping_data.get("response_time_ms") is not None:
-                                    st.write("Response (ms):", ping_data["response_time_ms"])
-                            if ping_data and ping_data.get("error"):
-                                st.write("Error:", ping_data["error"])
-
-                    elif group == "http":
-                        st.markdown("#### " + t(language, "http_group"))
-                        http_data = advanced.get("http")
-                        _status_badge(
-                            str(http_data.get("status_code") or t(language, "status_available"))
-                            if http_data else t(language, "unavailable"), language,
-                        )
-                        with st.expander(t(language, "http_section"), expanded=False):
-                            if http_data is None:
-                                _status_badge(t(language, "unavailable"), language)
-                            elif http_data.get("blocked"):
-                                _status_badge(t(language, "status_blocked"), language)
-                            else:
-                                code = http_data.get("status_code")
-                                _status_badge(str(code) if code is not None else t(language, "unavailable"), language)
-                                if code is not None:
-                                    st.write("HTTP status:", code)
-                                if http_data.get("response_time_ms") is not None:
-                                    st.write("Response (ms):", http_data["response_time_ms"])
-                                if http_data.get("final_url"):
-                                    st.write("Final URL:", http_data["final_url"])
-                                st.write("Redirect count:", http_data.get("redirect_count", 0))
-                            if http_data and http_data.get("error"):
-                                st.write("Error:", http_data["error"])
+                        if options.get("ping"):
+                            with st.expander(t(language, "ping_section"), expanded=False):
+                                if ping_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif ping_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    _status_badge(str(ping_data.get("status", t(language, "unknown"))), language)
+                                    st.write("Target:", ping_data.get("target") or "N/A")
+                                    st.write("Packets:", f"{ping_data.get('packets_received', 'N/A')}/{ping_data.get('packets_sent', 'N/A')}")
+                                    if ping_data.get("packet_loss") is not None:
+                                        st.write("Packet loss:", ping_data["packet_loss"])
+                                    if ping_data.get("response_time_ms") is not None:
+                                        st.write("Response (ms):", ping_data["response_time_ms"])
+                                if ping_data and ping_data.get("error"):
+                                    st.write("Error:", ping_data["error"])
+                        if options.get("http"):
+                            with st.expander(t(language, "http_section"), expanded=False):
+                                if http_data is None:
+                                    _status_badge(t(language, "unavailable"), language)
+                                elif http_data.get("blocked"):
+                                    _status_badge(t(language, "status_blocked"), language)
+                                else:
+                                    code = http_data.get("status_code")
+                                    _status_badge(str(code) if code is not None else t(language, "unavailable"), language)
+                                    if code is not None:
+                                        st.write("HTTP status:", code)
+                                    if http_data.get("response_time_ms") is not None:
+                                        st.write("Response (ms):", http_data["response_time_ms"])
+                                    if http_data.get("final_url"):
+                                        st.write("Final URL:", http_data["final_url"])
+                                    st.write("Redirect count:", http_data.get("redirect_count", 0))
+                                if http_data and http_data.get("error"):
+                                    st.write("Error:", http_data["error"])
 
                     elif group == "domain_ssl":
                         st.markdown("#### " + t(language, "domain_ssl_group"))
