@@ -4,11 +4,11 @@ app.py
 QuishGuard Streamlit entry-point.
 
 Changes vs. original:
-  - Language selector in sidebar (English / Telugu / Hindi)
-  - use_dns_intel checkbox in sidebar
-  - attach_explanation() injects language into result before calling generate_explanation()
-  - analyze_url() passes use_dns_intel to score_url()
-  - Needs Review verdict handled in display helpers
+- Language selector in sidebar (English / Telugu / Hindi)
+- use_dns_intel checkbox in sidebar
+- attach_explanation() injects language into result before calling generate_explanation()
+- analyze_url() passes use_dns_intel to score_url()
+- Needs Review verdict handled in display helpers
 """
 from html import escape
 from urllib.parse import urlsplit
@@ -68,13 +68,15 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    /* Compact QuishGuard application theme */
+    /* Polished QuishGuard application theme */
     :root {
         --qg-navy: #172B3A;
-        --qg-muted: #647586;
+        --qg-muted: #5E7082;
         --qg-green: #176B55;
-        --qg-border: #E1E7ED;
-        --qg-bg: #F5F7F9;
+        --qg-green-hover: #105541;
+        --qg-border: #DCE3EA;
+        --qg-bg: #F4F6F9;
+        --qg-surface: #FFFFFF;
     }
 
     .stApp {
@@ -83,13 +85,14 @@ st.markdown(
     }
 
     [data-testid="stHeader"] {
-        background: rgba(245, 247, 249, 0.96);
+        background: rgba(244, 246, 249, 0.96);
+        border-bottom: 1px solid rgba(220, 227, 234, 0.7);
     }
 
     .block-container {
-        max-width: 1080px;
-        padding-top: 1.05rem;
-        padding-bottom: 1.25rem;
+        max-width: 1140px;
+        padding-top: 1rem;
+        padding-bottom: 1.6rem;
         padding-left: 2rem;
         padding-right: 2rem;
     }
@@ -98,108 +101,95 @@ st.markdown(
         color: var(--qg-navy) !important;
         letter-spacing: -0.25px;
     }
-    h1 { font-size: 1.8rem !important; }
+    h1 { font-size: 1.85rem !important; }
     h2 { font-size: 1.35rem !important; }
-    h3 { font-size: 1.08rem !important; }
+    h3 { font-size: 1.14rem !important; font-weight: 700 !important; margin-top: 0.45rem !important; }
 
     p, label, .stMarkdown {
-        color: #34495A;
+        color: #324657;
     }
 
-    /* Tighten vertical rhythm without changing widget behavior */
     [data-testid="stVerticalBlock"] {
-        gap: 0.62rem;
+        gap: 0.75rem;
     }
     [data-testid="stHorizontalBlock"] {
-        gap: 0.7rem;
+        gap: 1rem;
     }
     [data-testid="stMarkdownContainer"] p {
         margin-bottom: 0.35rem;
     }
     hr {
-        margin: 0.65rem 0 !important;
+        margin: 1rem 0 !important;
         border-color: var(--qg-border) !important;
     }
 
     /* Sidebar */
     [data-testid="stSidebar"] {
-        background: #FFFFFF;
+        background: var(--qg-surface);
         border-right: 1px solid var(--qg-border);
+        min-width: 300px;
     }
     [data-testid="stSidebar"] [data-testid="stSidebarContent"] {
-        padding-top: 0.65rem;
+        padding-top: 0.5rem;
     }
     [data-testid="stSidebar"] .block-container {
-        padding-top: 0.7rem;
-        padding-bottom: 0.8rem;
-        padding-left: 1rem;
-        padding-right: 1rem;
+        padding-top: 0.75rem;
+        padding-bottom: 1rem;
+        padding-left: 0.95rem;
+        padding-right: 0.95rem;
     }
     [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-        gap: 0.42rem;
-    }
-    [data-testid="stSidebar"] h2,
-    [data-testid="stSidebar"] h3,
-    [data-testid="stSidebar"] h4 {
-        color: var(--qg-navy) !important;
-        margin-bottom: 0.15rem !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-    [data-testid="stSidebar"] label,
-    [data-testid="stSidebar"] .stCaption {
-        font-size: 0.84rem;
-        line-height: 1.35;
+        gap: 0.45rem;
     }
     [data-testid="stSidebar"] [data-testid="stExpander"] {
         border: 1px solid var(--qg-border);
-        border-radius: 8px;
-        background: #FAFBFC;
+        border-radius: 10px;
+        background: #FAFBFD;
+        overflow: hidden;
     }
     [data-testid="stSidebar"] [data-testid="stExpander"] details summary {
-        padding: 0.55rem 0.7rem;
+        padding: 0.65rem 0.78rem;
         align-items: center;
-        column-gap: 0.9rem;
-    }
-    [data-testid="stSidebar"] [data-testid="stExpander"] details summary > span {
-        display: flex;
-        width: 100%;
-        align-items: center;
-        justify-content: space-between;
-    }
-    [data-testid="stSidebar"] [data-testid="stExpander"] details summary > span > span:first-child {
-        order: 2;
-        flex: 0 0 auto;
-    }
-    [data-testid="stSidebar"] [data-testid="stExpander"] details summary > span > div {
-        order: 1;
-        margin-right: 0.8rem;
+        column-gap: 0.65rem;
     }
     [data-testid="stSidebar"] [data-testid="stExpander"] summary span {
         min-width: 0;
         white-space: normal;
+        font-weight: 600;
     }
     [data-testid="stSidebar"] [data-testid="stSelectbox"] {
-        margin-top: 0.8rem;
+        margin-top: 0.3rem;
     }
+
+    /* Classic checkboxes: [box]  [label]  [?] */
     [data-testid="stSidebar"] [data-testid="stCheckbox"] {
-        position: relative;
         width: 100% !important;
         min-width: 0;
+        padding: 0.25rem 0.2rem;
+        border-radius: 6px;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"]:hover {
+        background: #F1F5F9;
     }
     [data-testid="stSidebar"] [data-testid="stElementContainer"][class*="st-key-advanced_"],
     [data-testid="stSidebar"] [data-testid="stElementContainer"][class*="st-key-live_threat_intel"] {
         width: 100% !important;
         min-width: 0;
     }
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] label {
-        width: 100%;
-        min-height: 24px;
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] > label,
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"] {
         display: flex !important;
-        align-items: center;
-        column-gap: 8px;
-        padding-right: 1.7rem;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        column-gap: 10px !important;
+        width: 100% !important;
+        min-height: 28px;
+        padding-right: 0 !important;
+        position: relative !important;
     }
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] label > span {
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] label > span:first-child,
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-baseweb="checkbox"] > span:first-child {
         width: 16px !important;
         height: 16px !important;
         min-width: 16px !important;
@@ -208,66 +198,140 @@ st.markdown(
         max-height: 16px !important;
         flex: 0 0 16px !important;
         aspect-ratio: 1 / 1;
-        position: relative;
-        top: -2px;
-        align-self: center;
-        box-sizing: border-box;
-        overflow: hidden;
-        border-radius: 2px;
+        position: relative !important;
+        top: 0 !important;
+        transform: none !important;
+        border-radius: 4px !important;
+        background-color: var(--qg-green) !important;
+        border-color: var(--qg-green) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
     }
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] > label > div {
-        flex: 1 1 0% !important;
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] label:has(input:not(:checked)) > span:first-child {
+        background-color: #FFFFFF !important;
+        border: 1.5px solid #94A3B8 !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+        flex: 1 1 auto !important;
         min-width: 0;
     }
-    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] > label {
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] > label,
+    [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p {
         position: static !important;
+        white-space: normal !important;
+        word-break: normal !important;
+        overflow-wrap: break-word !important;
+        font-size: 0.85rem !important;
+        line-height: 1.32 !important;
+        margin: 0 !important;
+        color: #1E293B !important;
     }
     [data-testid="stSidebar"] [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] {
-        position: absolute;
+        position: static !important;
         top: 50%;
-        right: 0.15rem;
-        z-index: 2;
+        right: auto !important;
         transform: translateY(-50%);
+        display: inline-flex !important;
+        align-items: center !important;
+        margin-left: 6px !important;
+        flex: 0 0 auto !important;
+        opacity: 0.78;
     }
+
     /* Inputs */
     .stTextInput input,
     .stTextArea textarea,
     [data-baseweb="select"] > div {
-        background: #FFFFFF !important;
+        background: var(--qg-surface) !important;
         color: var(--qg-navy) !important;
-        border: 1px solid #D5DEE6 !important;
-        border-radius: 8px !important;
+        border: 1px solid #CFD9E3 !important;
+        border-radius: 9px !important;
     }
     .stTextArea textarea {
-        padding: 9px 11px !important;
+        padding: 10px 12px !important;
+        line-height: 1.45;
     }
     .stTextInput input:focus,
     .stTextArea textarea:focus {
         border-color: var(--qg-green) !important;
-        box-shadow: 0 0 0 1px var(--qg-green) !important;
-    }
-    [data-testid="stFileUploader"] {
-        background: #FFFFFF;
-        border: 1px dashed #B9C8D5;
-        border-radius: 9px;
-        padding: 8px;
-    }
-    [data-testid="stFileUploaderDropzone"] {
-        background: #F9FBFD;
-        border-radius: 8px;
+        box-shadow: 0 0 0 2px rgba(23, 107, 85, 0.14) !important;
     }
 
-    /* Buttons: force readable text in normal, hover, focus and disabled states */
+    /* QR uploader styling + aligned Upload button */
+    [data-testid="stFileUploader"] {
+        width: 100%;
+        background: var(--qg-surface) !important;
+        border: 1.5px dashed #AFC0CE !important;
+        border-radius: 10px !important;
+        padding: 10px !important;
+        margin: 0 !important;
+    }
+    [data-testid="stFileUploaderDropzone"] {
+        background: #F8FAFC !important;
+        border-radius: 8px !important;
+        border: none !important;
+        min-height: 86px !important;
+        padding: 14px 18px !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 16px !important;
+    }
+    [data-testid="stFileUploaderDropzone"] > div:first-child {
+        flex: 0 0 auto !important;
+        margin: 0 !important;
+    }
+    [data-testid="stFileUploaderDropzone"] > div:last-child,
+    [data-testid="stFileUploaderDropzone"] [data-testid="stFileUploaderDropzoneInstructions"] {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        align-items: flex-start !important;
+        gap: 2px !important;
+        text-align: left !important;
+        margin: 0 !important;
+    }
+    [data-testid="stFileUploaderDropzone"] p,
+    [data-testid="stFileUploaderDropzone"] span,
+    [data-testid="stFileUploader"] label,
+    [data-testid="stFileUploader"] small {
+        color: #263746 !important;
+        opacity: 1 !important;
+        margin: 0 !important;
+    }
+    [data-testid="stFileUploaderDropzone"] button {
+        background: var(--qg-green) !important;
+        color: #FFFFFF !important;
+        border: 1px solid var(--qg-green) !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        padding: 0.45rem 1rem !important;
+        min-height: 38px !important;
+        white-space: nowrap !important;
+    }
+    [data-testid="stFileUploaderDropzone"] button * {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
+
+    /* Buttons */
     .stButton > button,
     .stButton > button:visited {
-        background: #176B55 !important;
+        background: var(--qg-green) !important;
         color: #FFFFFF !important;
-        border: 1px solid #176B55 !important;
-        border-radius: 8px !important;
+        border: 1px solid var(--qg-green) !important;
+        border-radius: 9px !important;
         font-weight: 700 !important;
-        min-height: 38px;
-        padding: 0.42rem 0.9rem !important;
+        min-height: 42px;
+        padding: 0.5rem 1rem !important;
         opacity: 1 !important;
+        box-shadow: 0 1px 2px rgba(23, 43, 58, 0.08);
     }
     .stButton > button *,
     .stButton > button p,
@@ -279,80 +343,120 @@ st.markdown(
         font-weight: 700 !important;
     }
     .stButton > button:hover {
-        background: #105541 !important;
-        border-color: #105541 !important;
+        background: var(--qg-green-hover) !important;
+        border-color: var(--qg-green-hover) !important;
         color: #FFFFFF !important;
     }
     .stButton > button:focus,
     .stButton > button:focus-visible {
-        box-shadow: 0 0 0 2px #B8E2D3 !important;
+        box-shadow: 0 0 0 3px rgba(23, 107, 85, 0.24) !important;
         outline: none !important;
     }
     .stButton > button:disabled {
-        background: #6D9588 !important;
+        background: #8AA89E !important;
+        border-color: #8AA89E !important;
         color: #FFFFFF !important;
-        opacity: 0.9 !important;
+        opacity: 0.92 !important;
+        box-shadow: none;
     }
 
     /* Tabs and panels */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 5px;
+        gap: 8px;
         border-bottom: 1px solid var(--qg-border);
+        margin-bottom: 0.35rem;
     }
     .stTabs [data-baseweb="tab"] {
         color: #526477 !important;
         background: transparent;
-        padding: 8px 12px;
-        font-size: 0.92rem;
+        padding: 9px 16px;
+        font-size: 0.94rem;
+        font-weight: 600;
+        border-radius: 8px 8px 0 0;
     }
     .stTabs [aria-selected="true"] {
         color: var(--qg-green) !important;
-        border-bottom: 2px solid var(--qg-green) !important;
+        border-bottom: 2.5px solid var(--qg-green) !important;
     }
     [data-testid="stMetric"] {
-        background: #FFFFFF;
+        background: var(--qg-surface);
         border: 1px solid var(--qg-border);
-        border-radius: 9px;
-        padding: 10px;
+        border-radius: 10px;
+        padding: 12px;
     }
     [data-testid="stExpander"] {
-        background: #FFFFFF;
+        background: var(--qg-surface);
         border: 1px solid var(--qg-border);
-        border-radius: 8px;
+        border-radius: 9px;
     }
     [data-testid="stAlert"] {
-        border-radius: 8px;
-        padding: 0.65rem 0.85rem;
+        border-radius: 9px;
+        padding: 0.7rem 0.95rem;
+    }
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--qg-border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--qg-surface);
+    }
+
+    .qg-brand-card {
+        width: 100%;
+        text-align: center;
+        background: var(--qg-surface);
+        border: 1px solid var(--qg-border);
+        border-radius: 14px;
+        padding: 16px 20px 14px;
+        margin-bottom: 12px;
+        box-shadow: 0 2px 8px rgba(23, 43, 58, 0.04);
     }
     .qg-footer {
         text-align: center;
-        color: #8291A1;
-        font-size: 0.78rem;
-        padding: 12px 0 3px;
+        color: #7A8A9A;
+        font-size: 0.8rem;
+        padding: 14px 0 4px;
     }
     .qg-muted {
-        color: #8291A1;
-        font-size: 0.8rem;
+        color: #7A8A9A;
+        font-size: 0.82rem;
+    }
+
+    /* Detection Results: clear cell/column/card spacing */
+    .st-key-qg-advanced-results {
+        margin-top: 0.65rem;
+        margin-bottom: 0.85rem;
     }
     .st-key-qg-advanced-results [data-testid="stHorizontalBlock"] {
         align-items: stretch;
+        gap: 1.05rem !important;
     }
     .st-key-qg-advanced-results [data-testid="column"] {
         min-width: 0 !important;
     }
     .st-key-qg-advanced-results [data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius: 10px;
+        border-radius: 12px;
         border-color: var(--qg-border);
-        box-shadow: 0 2px 7px rgba(23, 43, 58, 0.04);
+        background: var(--qg-surface);
+        box-shadow: 0 2px 8px rgba(23, 43, 58, 0.05);
+        padding: 0.85rem 0.9rem !important;
+        height: 100%;
+    }
+    .st-key-qg-advanced-results [data-testid="stVerticalBlockBorderWrapper"] > div > [data-testid="stVerticalBlock"] {
+        gap: 0.7rem !important;
     }
     .st-key-qg-advanced-results h4 {
-        min-height: 3.1rem;
-        line-height: 1.2;
+        min-height: 2.7rem;
+        line-height: 1.25;
         font-size: 0.96rem !important;
+        margin-bottom: 0.25rem !important;
     }
     .st-key-qg-advanced-results [data-testid="stExpander"] {
-        margin-top: 0.35rem;
-        border-radius: 7px;
+        margin-top: 0.55rem !important;
+        border-radius: 9px;
+    }
+    .st-key-qg-advanced-results [data-testid="stExpanderDetails"] > [data-testid="stVerticalBlock"] {
+        gap: 0.5rem !important;
+        padding-top: 0.35rem;
     }
     .st-key-qg-advanced-results,
     .st-key-qg-advanced-results [data-testid="stMarkdownContainer"],
@@ -377,15 +481,20 @@ st.markdown(
     @media (max-width: 700px) {
         .block-container {
             padding-top: 0.7rem;
-            padding-left: 0.8rem;
-            padding-right: 0.8rem;
+            padding-left: 0.85rem;
+            padding-right: 0.85rem;
+        }
+        [data-testid="stFileUploaderDropzone"] {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
         }
     }
     @media (max-width: 900px) {
         .st-key-qg-advanced-results [data-testid="stHorizontalBlock"] {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.7rem;
+            gap: 0.9rem !important;
         }
         .st-key-qg-advanced-results [data-testid="column"] {
             width: auto !important;
@@ -397,42 +506,6 @@ st.markdown(
             grid-template-columns: minmax(0, 1fr);
         }
     }
-    /* QR uploader styling */
-[data-testid="stFileUploader"] {
-    width: 100%;
-    background: #FFFFFF !important;
-    border: 1px dashed #AEBFCB !important;
-    border-radius: 8px !important;
-    padding: 8px !important;
-    margin: 0 !important;
-}
-
-[data-testid="stFileUploaderDropzone"] {
-    background: #F9FBFD !important;
-    border-radius: 7px !important;
-    border: none !important;
-    min-height: 90px !important;
-}
-
-[data-testid="stFileUploaderDropzone"] p,
-[data-testid="stFileUploaderDropzone"] span,
-[data-testid="stFileUploader"] label,
-[data-testid="stFileUploader"] small {
-    color: #263746 !important;
-    opacity: 1 !important;
-}
-
-[data-testid="stFileUploaderDropzone"] button {
-    background: #176B55 !important;
-    color: #FFFFFF !important;
-    border: 1px solid #176B55 !important;
-    border-radius: 7px !important;
-}
-
-[data-testid="stFileUploaderDropzone"] button * {
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
     </style>
     """,
     unsafe_allow_html=True,
@@ -478,11 +551,12 @@ def show_status_box(message: str, bg: str, border: str) -> None:
         f"""
         <div style="
             background-color:{bg};
-            color:#000000;
-            padding:18px;
+            color:#172B3A;
+            padding:13px 16px;
             border-radius:10px;
             border:1px solid {border};
             margin:10px 0;
+            font-weight:500;
         ">
             {escape(str(message))}
         </div>
@@ -492,15 +566,15 @@ def show_status_box(message: str, bg: str, border: str) -> None:
 
 
 def show_success(message: str) -> None:
-    show_status_box(message, "#D9F5E3", "#A8DDBA")
+    show_status_box(message, "#E6F6EC", "#A7D7BC")
 
 
 def show_error(message: str) -> None:
-    show_status_box(message, "#FFE0E0", "#F5B5B5")
+    show_status_box(message, "#FDE8E8", "#F3B7B7")
 
 
 def show_info(message: str) -> None:
-    show_status_box(message, "#DFF3FF", "#9CCFE8")
+    show_status_box(message, "#E8F4FD", "#B3D9F5")
 
 
 def normalize_url_input(value: str, language: str = "en"):
@@ -525,10 +599,18 @@ def normalize_url_input(value: str, language: str = "en"):
         return None, t(language, "invalid_format")
 
 
-def build_scan_signature(url: str, use_live_intel: bool,
-                         ip_check: bool, dns_check: bool, ping_check: bool,
-                         http_check: bool, domain_check: bool, ssl_check: bool,
-                         redirect_check: bool, brand_check: bool) -> str:
+def build_scan_signature(
+    url: str,
+    use_live_intel: bool,
+    ip_check: bool,
+    dns_check: bool,
+    ping_check: bool,
+    http_check: bool,
+    domain_check: bool,
+    ssl_check: bool,
+    redirect_check: bool,
+    brand_check: bool,
+) -> str:
     payload = repr({
         "url": url,
         "live": use_live_intel,
@@ -544,13 +626,29 @@ def build_scan_signature(url: str, use_live_intel: bool,
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def build_qr_signature(image_bytes: bytes, use_live_intel: bool,
-                       ip_check: bool, dns_check: bool, ping_check: bool,
-                       http_check: bool, domain_check: bool, ssl_check: bool,
-                       redirect_check: bool, brand_check: bool) -> str:
+def build_qr_signature(
+    image_bytes: bytes,
+    use_live_intel: bool,
+    ip_check: bool,
+    dns_check: bool,
+    ping_check: bool,
+    http_check: bool,
+    domain_check: bool,
+    ssl_check: bool,
+    redirect_check: bool,
+    brand_check: bool,
+) -> str:
     settings = build_scan_signature(
-        "", use_live_intel, ip_check, dns_check, ping_check,
-        http_check, domain_check, ssl_check, redirect_check, brand_check,
+        "",
+        use_live_intel,
+        ip_check,
+        dns_check,
+        ping_check,
+        http_check,
+        domain_check,
+        ssl_check,
+        redirect_check,
+        brand_check,
     )
     return "qr:" + hashlib.sha256(image_bytes).hexdigest() + ":" + settings
 
@@ -605,7 +703,6 @@ def get_ml_signal(url: str) -> dict:
 
 
 def attach_explanation(result: dict, language: str = "en") -> dict:
-    # Inject language so generate_explanation can localize
     result["language"] = language
 
     if not GENAI_AVAILABLE:
@@ -698,7 +795,7 @@ def analyze_url(
             return
 
         result = attach_explanation(result, language=language)
-        st.session_state.last_result = result  # cache for language-change rerun
+        st.session_state.last_result = result
         show_success(t(language, "analysis_complete"))
         st.session_state.url_running = False
         st.session_state.url_completed_signature = scan_signature
@@ -709,22 +806,18 @@ def analyze_url(
         st.session_state.url_running = False
         show_error("Unable to analyze the URL.")
         st.caption(str(error))
+
+
 # ---------------------------------------------------------------------------
 # Page layout
 # ---------------------------------------------------------------------------
 
-# Centered QuishGuard brand header
 st.markdown(
     """
-    <div style="
-        width: 100%;
-        text-align: center;
-        padding: 10px 0 8px;
-        margin-bottom: 6px;
-    ">
+    <div class="qg-brand-card">
         <h1 style="
             color: #172B3A !important;
-            font-size: 29px;
+            font-size: 30px;
             font-weight: 850;
             margin: 0;
             background: transparent;
@@ -732,9 +825,9 @@ st.markdown(
             🛡️ QuishGuard
         </h1>
         <p style="
-            color: #647586 !important;
-            font-size: 12px;
-            margin: 3px 0 0;
+            color: #5E7082 !important;
+            font-size: 13px;
+            margin: 4px 0 0;
         ">
             A Cybersecurity &amp; Phishing Detection App
         </p>
@@ -742,7 +835,8 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-# Sidebar: advanced options
+
+# Sidebar: advanced options & language selector
 language_map = {"English": "en", "తెలుగు": "te", "हिन्दी": "hi"}
 language_labels = list(language_map)
 current_language_index = list(language_map.values()).index(
@@ -756,11 +850,15 @@ def sidebar_option_checkbox(label: str, key: str, help_text: str) -> bool:
 
 
 with st.sidebar:
-    with st.expander(t(selected_language, "advanced_scan_options"), expanded=False):
+    with st.expander(t(selected_language, "advanced_scan_options"), expanded=True):
         use_live_intel = sidebar_option_checkbox(
             t(selected_language, "live_threat_intelligence"), "live_threat_intel",
             t(selected_language, "live_threat_help"),
         )
+        if not use_live_intel:
+            st.caption(
+                "Structural checks only. Enable live threat intel for VirusTotal/WebRisk lookups."
+            )
         ip_check = sidebar_option_checkbox(
             t(selected_language, "ip_reputation_check"), "advanced_ip",
             t(selected_language, "ip_reputation_help"),
@@ -817,11 +915,6 @@ if st.session_state.last_language != selected_language:
     st.rerun()
 
 # Main scanner area
-st.markdown(
-    "<div style='margin-bottom:4px'></div>",
-    unsafe_allow_html=True,
-)
-
 tab1, tab2 = st.tabs([
     t(selected_language, "url_tab"),
     t(selected_language, "qr_tab"),
@@ -835,7 +928,7 @@ with tab1:
     entered_url = st.text_area(
         t(selected_language, "website_url"),
         placeholder="https://example.com",
-        height=72,
+        height=76,
         key="url_security_check",
         label_visibility="collapsed",
     )
@@ -853,8 +946,9 @@ with tab1:
         redirect_check,
         brand_check,
     ) if normalized_url else ""
-    url_already_scanned = bool(url_signature and
-                                st.session_state.url_completed_signature == url_signature)
+    url_already_scanned = bool(
+        url_signature and st.session_state.url_completed_signature == url_signature
+    )
     url_button_disabled = (
         not normalized_url
         or url_already_scanned
@@ -897,9 +991,7 @@ with tab1:
             )
             st.rerun()
 
-    st.caption(
-        t(selected_language, "url_safety_caption")
-    )
+    st.caption(t(selected_language, "url_safety_caption"))
 
 # QR scanning tab
 with tab2:
@@ -1026,9 +1118,7 @@ if st.session_state.get("last_result"):
 # Scan history
 st.divider()
 
-
 db_history = None
-
 if DB_AVAILABLE:
     try:
         db_history = get_recent_scans(limit=10)

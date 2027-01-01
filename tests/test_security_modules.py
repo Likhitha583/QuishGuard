@@ -1,11 +1,12 @@
-import unittest
 from contextlib import nullcontext
+from pathlib import Path
+import unittest
 from unittest.mock import patch
 
 from dashboard.ui import _provider_text, _render_advanced_sections, _render_provider_results
+from detection.risk_scoring import score_url
 from security.brand_detection import analyze_brand
 from security.ip_intelligence import analyze_ip_intelligence
-from detection.risk_scoring import score_url
 from url_analysis.domain_analysis import analyze_domain
 
 
@@ -301,6 +302,8 @@ class TestUrlScanButtonLifecycle(unittest.TestCase):
                 "ml_signal": {"available": False},
             }
 
+        app_path = Path(__file__).resolve().parent.parent / "app.py"
+
         with (
             patch("detection.risk_scoring.score_url", side_effect=fake_score) as score,
             patch("ml_model.predict.predict_phishing", return_value={"available": False, "prob_phishing": 0.0}),
@@ -309,7 +312,7 @@ class TestUrlScanButtonLifecycle(unittest.TestCase):
             patch("database.history.save_scan"),
             patch("database.history.get_recent_scans", return_value=[]),
         ):
-            app = AppTest.from_file("app.py").run()
+            app = AppTest.from_file(str(app_path)).run()
             self.assertTrue(app.button(key="analyze_url_button").disabled)
             app.text_area(key="url_security_check").set_value("https://first.example").run()
             self.assertFalse(app.button(key="analyze_url_button").disabled)

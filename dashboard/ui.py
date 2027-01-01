@@ -8,24 +8,22 @@ Public API (signatures unchanged):
     display_history(history=None)  -> None
 
 New features:
-    - Defanged URL display (hxxps://, [.] in domain)
-    - Signal Breakdown collapsible expander
-    - Needs Review verdict support
+- Defanged URL display (hxxps://, [.] in domain)
+- Signal Breakdown collapsible expander
+- Needs Review verdict support
 """
 from __future__ import annotations
 
-import json
-import re
 from html import escape, unescape
 from html.parser import HTMLParser
+import json
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
 import streamlit as st
 from translations import t
 
-# Import rule weights + descriptions for the signal-breakdown panel.
-# Wrapped in try/except so ui.py still works if the detection module is missing.
 try:
     from detection.rule_engine import RULE_WEIGHTS
 except ImportError:
@@ -37,20 +35,20 @@ except ImportError:
 
 _UI_LABELS: dict[str, dict[str, str]] = {
     "en": {
-        "detection_results":      "Detection Results",
-        "security_verdict":       "### Security Verdict",
-        "risk_score":             "### Risk Score",
-        "analyzed_url":           "### Analyzed URL",
-        "security_issues":        "### Detected Security Issues",
-        "ai_explanation":         "### AI Explanation",
+        "detection_results": "Detection Results",
+        "security_verdict": "### Security Verdict",
+        "risk_score": "### Risk Score",
+        "analyzed_url": "### Analyzed URL",
+        "security_issues": "### Detected Security Issues",
+        "ai_explanation": "### AI Explanation",
         "safety_recommendations": "### Safety Recommendations",
-        "scan_history":           "Scan History",
-        "no_scans":               "No scans performed yet.",
-        "scan_label":             "Scan",
-        "url_label":              "URL",
-        "verdict_label":          "Verdict",
-        "score_label":            "Risk Score",
-        "no_threats":             "No suspicious rules reported.",
+        "scan_history": "Scan History",
+        "no_scans": "No scans performed yet.",
+        "scan_label": "Scan",
+        "url_label": "URL",
+        "verdict_label": "Verdict",
+        "score_label": "Risk Score",
+        "no_threats": "No suspicious rules reported.",
         "safe_rec": (
             "No major threats were reported. "
             "Always verify the website before sharing personal information."
@@ -70,20 +68,20 @@ _UI_LABELS: dict[str, dict[str, str]] = {
         ),
     },
     "te": {
-        "detection_results":      "గుర్తింపు ఫలితాలు",
-        "security_verdict":       "### భద్రతా తీర్పు",
-        "risk_score":             "### రిస్క్ స్కోర్",
-        "analyzed_url":           "### విశ్లేషించిన URL",
-        "security_issues":        "### గుర్తించిన భద్రతా సమస్యలు",
-        "ai_explanation":         "### AI వివరణ",
+        "detection_results": "గుర్తింపు ఫలితాలు",
+        "security_verdict": "### భద్రతా తీర్పు",
+        "risk_score": "### రిస్క్ స్కోర్",
+        "analyzed_url": "### విశ్లేషించిన URL",
+        "security_issues": "### గుర్తించిన భద్రతా సమస్యలు",
+        "ai_explanation": "### AI వివరణ",
         "safety_recommendations": "### భద్రతా సిఫార్సులు",
-        "scan_history":           "స్కాన్ చరిత్ర",
-        "no_scans":               "ఇంకా స్కాన్‌లు నిర్వహించబడలేదు.",
-        "scan_label":             "స్కాన్",
-        "url_label":              "URL",
-        "verdict_label":          "తీర్పు",
-        "score_label":            "రిస్క్ స్కోర్",
-        "no_threats":             "అనుమానాస్పద నియమాలేవీ నివేదించబడలేదు.",
+        "scan_history": "స్కాన్ చరిత్ర",
+        "no_scans": "ఇంకా స్కాన్‌లు నిర్వహించబడలేదు.",
+        "scan_label": "స్కాన్",
+        "url_label": "URL",
+        "verdict_label": "తీర్పు",
+        "score_label": "రిస్క్ స్కోర్",
+        "no_threats": "అనుమానాస్పద నియమాలేవీ నివేదించబడలేదు.",
         "safe_rec": (
             "ప్రధాన ముప్పులేవీ నివేదించబడలేదు. "
             "వ్యక్తిగత సమాచారాన్ని పంచుకునే ముందు వెబ్‌సైట్‌ని ధృవీకరించండి."
@@ -103,20 +101,20 @@ _UI_LABELS: dict[str, dict[str, str]] = {
         ),
     },
     "hi": {
-        "detection_results":      "पहचान परिणाम",
-        "security_verdict":       "### सुरक्षा निर्णय",
-        "risk_score":             "### जोखिम स्कोर",
-        "analyzed_url":           "### विश्लेषित URL",
-        "security_issues":        "### पहचानी गई सुरक्षा समस्याएँ",
-        "ai_explanation":         "### AI व्याख्या",
+        "detection_results": "पहचान परिणाम",
+        "security_verdict": "### सुरक्षा निर्णय",
+        "risk_score": "### जोखिम स्कोर",
+        "analyzed_url": "### विश्लेषित URL",
+        "security_issues": "### पहचानी गई सुरक्षा समस्याएँ",
+        "ai_explanation": "### AI व्याख्या",
         "safety_recommendations": "### सुरक्षा सिफारिशें",
-        "scan_history":           "स्कैन इतिहास",
-        "no_scans":               "अभी तक कोई स्कैन नहीं किया गया।",
-        "scan_label":             "स्कैन",
-        "url_label":              "URL",
-        "verdict_label":          "निर्णय",
-        "score_label":            "जोखिम स्कोर",
-        "no_threats":             "कोई संदिग्ध नियम रिपोर्ट नहीं किए गए।",
+        "scan_history": "स्कैन इतिहास",
+        "no_scans": "अभी तक कोई स्कैन नहीं किया गया।",
+        "scan_label": "स्कैन",
+        "url_label": "URL",
+        "verdict_label": "निर्णय",
+        "score_label": "जोखिम स्कोर",
+        "no_threats": "कोई संदिग्ध नियम रिपोर्ट नहीं किए गए।",
         "safe_rec": (
             "कोई बड़ा खतरा नहीं पाया गया। "
             "व्यक्तिगत जानकारी साझा करने से पहले वेबसाइट की पुष्टि करें।"
@@ -139,56 +137,71 @@ _UI_LABELS: dict[str, dict[str, str]] = {
 
 
 def _labels(language: str) -> dict[str, str]:
-    """Return UI label dict for the given language code (default English)."""
     lang = str(language).lower() if language else "en"
     return _UI_LABELS.get(lang, _UI_LABELS["en"])
+
 
 BOX_STYLE = """
 background: #FFFFFF;
 color: #263746;
-padding: 10px 13px;
-border-radius: 8px;
-border: 1px solid #E2E8EF;
-margin-bottom: 7px;
+padding: 14px 16px;
+border-radius: 10px;
+border: 1px solid #DCE3EA;
+margin-top: 4px;
+margin-bottom: 12px;
 overflow-wrap: anywhere;
-line-height: 1.45;
+line-height: 1.55;
 font-size: 0.92rem;
+box-shadow: 0 1px 3px rgba(23, 43, 58, 0.03);
 """
 
-# ---------------------------------------------------------------------------
-# Plain-English descriptions for every rule name
-# ---------------------------------------------------------------------------
 RULE_DESCRIPTIONS: dict[str, str] = {
-    "malformed_numeric_host":   "The host is a numeric address (octal, hex, or malformed dotted-decimal), which is never used by legitimate websites.",
-    "numeric_host":             "The host uses a numeric representation instead of a registered domain name.",
-    "missing_tld":              "The domain has no recognizable top-level domain, making it structurally invalid.",
-    "unusual_tld":              "The domain uses a TLD commonly abused by phishing campaigns (.xyz, .tk, .top, etc.).",
-    "ip_literal_host":          "The URL uses a bare IP address instead of a domain name, a common sign of phishing or malware hosting.",
-    "userinfo_at_symbol":       "An '@' symbol in the netloc can be used to spoof the displayed domain and redirect victims.",
-    "non_standard_port":        "The URL specifies an unusual port, which legitimate services rarely use.",
-    "url_shortener":            "The URL passes through a known link-shortening service, hiding the real destination.",
-    "punycode_domain":          "The domain uses Punycode (xn--) encoding, often used to impersonate well-known brands with look-alike characters.",
-    "mixed_script_domain":      "The domain mixes characters from different Unicode scripts, a classic homograph attack technique.",
-    "brand_lookalike":          "The domain closely resembles a well-known brand name, suggesting impersonation.",
-    "excessive_subdomains":     "The URL has an unusually deep subdomain structure, sometimes used to confuse users about the real domain.",
-    "lure_keywords":            "The URL path or query contains terms (login, verify, account, etc.) commonly used in phishing lures.",
-    "risky_extension":          "The URL points to a file with a potentially dangerous extension (e.g. .exe, .msi, .bat, .ps1).",
-    "double_extension":         "The filename has two extensions (e.g. invoice.pdf.exe), a common malware disguise technique.",
-    "malware_lure_keyword":     "The URL contains keywords associated with malware distribution (crack, keygen, trojan, ransomware, etc.).",
-    "credential_harvest_path":  "The URL path matches patterns used to harvest credentials (e.g. /login, /wp-login, /verify).",
-    "open_redirect_param":      "A query parameter accepts an external URL as a redirect target, which can be exploited to redirect victims.",
-    "high_entropy_token":       "A URL segment or parameter contains a high-entropy (possibly obfuscated) token, common in payload delivery.",
-    "allowlisted":              "This domain is in the trusted allowlist — no penalty applied.",
-    "denylisted":               "This domain is explicitly blocked on the denylist.",
-    "scheme_downgrade":         "The redirect chain transitions from HTTPS to HTTP, exposing traffic to interception.",
-    "risky_final_content":      "The final destination serves an executable or archive file.",
-    "unusual_tld":              "The TLD is on the high-risk suffix list.",
+    "malformed_numeric_host": "The host is a numeric address (octal, hex, or malformed dotted-decimal), which is never used by legitimate websites.",
+    "numeric_host": "The host uses a numeric representation instead of a registered domain name.",
+    "missing_tld": "The domain has no recognizable top-level domain, making it structurally invalid.",
+    "unusual_tld": "The TLD is on the high-risk suffix list commonly abused by phishing campaigns (.xyz, .tk, .top, etc.).",
+    "ip_literal_host": "The URL uses a bare IP address instead of a domain name, a common sign of phishing or malware hosting.",
+    "userinfo_at_symbol": "An '@' symbol in the netloc can be used to spoof the displayed domain and redirect victims.",
+    "non_standard_port": "The URL specifies an unusual port, which legitimate services rarely use.",
+    "url_shortener": "The URL passes through a known link-shortening service, hiding the real destination.",
+    "punycode_domain": "The domain uses Punycode (xn--) encoding, often used to impersonate well-known brands with look-alike characters.",
+    "mixed_script_domain": "The domain mixes characters from different Unicode scripts, a classic homograph attack technique.",
+    "brand_lookalike": "The domain closely resembles a well-known brand name, suggesting impersonation.",
+    "excessive_subdomains": "The URL has an unusually deep subdomain structure, sometimes used to confuse users about the real domain.",
+    "lure_keywords": "The URL path or query contains terms (login, verify, account, etc.) commonly used in phishing lures.",
+    "risky_extension": "The URL points to a file with a potentially dangerous extension (e.g. .exe, .msi, .bat, .ps1).",
+    "double_extension": "The filename has two extensions (e.g. invoice.pdf.exe), a common malware disguise technique.",
+    "malware_lure_keyword": "The URL contains keywords associated with malware distribution (crack, keygen, trojan, ransomware, etc.).",
+    "credential_harvest_path": "The URL path matches patterns used to harvest credentials (e.g. /login, /wp-login, /verify).",
+    "open_redirect_param": "A query parameter accepts an external URL as a redirect target, which can be exploited to redirect victims.",
+    "high_entropy_token": "A URL segment or parameter contains a high-entropy (possibly obfuscated) token, common in payload delivery.",
+    "allowlisted": "This domain is in the trusted allowlist — no penalty applied.",
+    "denylisted": "This domain is explicitly blocked on the denylist.",
+    "scheme_downgrade": "The redirect chain transitions from HTTPS to HTTP, exposing traffic to interception.",
+    "risky_final_content": "The final destination serves an executable or archive file.",
 }
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _defang_url(raw_url: str) -> str:
+    text = str(raw_url).strip()
+    if not text:
+        return "Unavailable"
+    parsed = urlsplit(text if "://" in text else "https://" + text)
+    host = parsed.hostname
+    if not host:
+        return text
+    defanged_host = host.replace(".", "[.]")
+    scheme = parsed.scheme.replace("http", "hxxp", 1)
+    replaced = text.replace(host, defanged_host, 1)
+    if "://" in replaced and parsed.scheme:
+        prefix, rest = replaced.split("://", 1)
+        return f"{scheme}://{rest}" if prefix == parsed.scheme else replaced
+    return replaced
+
 
 def _render_box(content_html: str) -> None:
     st.markdown(
@@ -260,186 +273,26 @@ def _render_provider_results(results: list[Any]) -> None:
 
 
 def _status_badge(status: str, language: str = "en") -> None:
-    colors = {"checked": "#176B55", "available": "#176B55", "completed": "#176B55",
-              "not_checked": "#647586", "unknown": "#946200", "unavailable": "#946200",
-              "error": "#B42318", "malicious": "#B42318", "suspicious": "#946200"}
+    colors = {
+        "checked": "#176B55",
+        "available": "#176B55",
+        "completed": "#176B55",
+        "not_checked": "#647586",
+        "unknown": "#946200",
+        "unavailable": "#946200",
+        "error": "#B42318",
+        "malicious": "#B42318",
+        "suspicious": "#946200",
+    }
     key = str(status).lower()
     color = colors.get(key, "#647586")
     st.markdown(
-        f'<span style="background:{color}18;border:1px solid {color};color:{color};'
-        f'border-radius:12px;padding:3px 8px;font-size:0.78rem;font-weight:700;">'
-        f'{escape(t(language, "status"))}: {escape(status)}</span>',
+        f'<div style="margin:4px 0 10px;">'
+        f'<span style="background:{color}16;border:1px solid {color}55;color:{color};'
+        f'border-radius:999px;padding:3px 10px;font-size:0.76rem;font-weight:700;display:inline-block;">'
+        f'{escape(t(language, "status"))}: {escape(status)}</span></div>',
         unsafe_allow_html=True,
     )
-
-
-def _render_advanced_sections_legacy(result: dict, language: str) -> None:
-    advanced = result.get("advanced_analysis") or {}
-    options = result.get("advanced_options") or {}
-
-    if options.get("ip"):
-        with st.expander(t(language, "ip_section"), expanded=False):
-            data = advanced.get("ip")
-            if data and data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            elif data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("errors") and not data.get("ip_addresses"):
-                _status_badge(t(language, "unavailable"), language)
-            else:
-                _status_badge("Checked", language)
-            if data:
-                st.write("IP Address:", data.get("detected_ip") or t(language, "no_ip"))
-                st.write("Direct IP:", "Yes" if data.get("direct_ip") else "No")
-                st.write("Resolved IPs:", ", ".join(data.get("ip_addresses") or []) or t(language, "no_ip"))
-                st.write("IP Type:", data.get("ip_type", t(language, "unknown")))
-                st.write("Reputation:", data.get("reputation", t(language, "unknown")))
-                st.write("Malicious:", "Yes" if data.get("malicious") else "No")
-                st.write("Abuse reports:", data.get("abuse_reports") or "N/A")
-                st.write("Provider lookup:", data.get("lookup_status", t(language, "lookup_not_performed")))
-                st.write(t(language, "explanation") + ":",
-                         "No confirmed malicious reputation was returned." if not data.get("malicious")
-                         else "A provider reported confirmed malicious or abusive evidence.")
-                if data.get("errors"):
-                    st.write("Errors:", "; ".join(str(x) for x in data["errors"]))
-
-    if options.get("dns"):
-        with st.expander(t(language, "dns_section"), expanded=False):
-            data = advanced.get("dns")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            else:
-                _status_badge("Resolved" if data.get("resolved") else t(language, "unavailable"), language)
-                st.write("IPv4:", ", ".join(data.get("a") or []) or t(language, "no_data"))
-                st.write("IPv6:", ", ".join(data.get("aaaa") or []) or t(language, "no_data"))
-                st.write("Nameservers:", ", ".join(data.get("ns") or []) or t(language, "no_data"))
-                st.write("MX records:", ", ".join(data.get("mx") or []) or t(language, "no_data"))
-                st.write("Lookup duration (ms):", data.get("lookup_duration_ms") or "N/A")
-                if data.get("errors"):
-                    st.write("Errors:", "; ".join(str(x) for x in data["errors"]))
-                st.write(t(language, "explanation") + ":",
-                         "DNS failure alone is not proof of phishing." if not data.get("resolved")
-                         else "DNS resolution completed; this is network evidence, not legitimacy proof.")
-
-    if options.get("ping"):
-        with st.expander(t(language, "ping_section"), expanded=False):
-            data = advanced.get("ping")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            else:
-                _status_badge(str(data.get("status", t(language, "unknown"))), language)
-                st.write("Target:", data.get("target") or t(language, "no_data"))
-                st.write("Packets sent:", data.get("packets_sent", "N/A"))
-                st.write("Packets received:", data.get("packets_received", "N/A"))
-                st.write("Packet loss:", data.get("packet_loss") if data.get("packet_loss") is not None else "N/A")
-                st.write("Average response (ms):", data.get("response_time_ms") or "N/A")
-                if data.get("error"):
-                    st.write("Error:", data["error"])
-                st.write(t(language, "explanation") + ":",
-                         "Ping is diagnostic only. A failed or successful ping does not determine phishing legitimacy.")
-
-    if options.get("http"):
-        with st.expander(t(language, "http_section"), expanded=False):
-            data = advanced.get("http")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            else:
-                code = data.get("status_code")
-                _status_badge(t(language, "available") if data.get("available") else t(language, "unavailable"), language)
-                st.write("HTTP status code:", code or "N/A")
-                st.write("Response time (ms):", data.get("response_time_ms") or "N/A")
-                st.write("Final URL:", data.get("final_url") or "N/A")
-                st.write("Redirect count:", data.get("redirect_count", len(data.get("redirects") or [])))
-                if data.get("error"):
-                    st.write("Connection error:", data["error"])
-                code_text = {200:"Successful response.",301:"Redirect.",302:"Redirect.",403:"Access forbidden.",
-                             404:"Page not found.",500:"Server error."}.get(code, "")
-                st.write(t(language, "explanation") + ":",
-                         (code_text + " ") if code_text else "" +
-                         "An HTTP 200 response does not prove that a website is legitimate.")
-
-    if options.get("domain"):
-        with st.expander(t(language, "domain_section"), expanded=False):
-            data = advanced.get("domain_age")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            else:
-                status = data.get("status", t(language, "unavailable"))
-                _status_badge(status, language)
-                st.write("Registered domain:", data.get("registered_domain") or "N/A")
-                st.write("Creation date:", data.get("creation_date") or t(language, "no_data"))
-                st.write("Domain age (days):", data.get("age_days") if data.get("age_days") is not None else "N/A")
-                st.write("Data source:", "RDAP" if data.get("available") or data.get("creation_date") else "Unavailable")
-                if data.get("error"):
-                    st.write("Lookup status:", data["error"])
-                st.write(t(language, "explanation") + ":",
-                         "Recent registration is an indicator, not confirmed malicious evidence.")
-
-    if options.get("ssl"):
-        with st.expander(t(language, "ssl_section"), expanded=False):
-            data = advanced.get("ssl")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            else:
-                _status_badge("Valid" if data.get("valid") else t(language, "unavailable"), language)
-                st.write("HTTPS availability:", "Yes" if data.get("available") else "No")
-                st.write("Certificate validity:", "Valid" if data.get("valid") else "Invalid or unavailable")
-                st.write("Issuer:", data.get("issuer") or t(language, "no_data"))
-                st.write("Expiration date:", data.get("expiration") or t(language, "no_data"))
-                st.write("Remaining validity (days):", data.get("days_remaining") if data.get("days_remaining") is not None else "N/A")
-                st.write("Hostname match:", "Yes" if data.get("hostname_match") else "Not verified")
-                if data.get("error"):
-                    st.write("Certificate error:", data["error"])
-                st.write(t(language, "explanation") + ":",
-                         "HTTPS is encryption and does not prove that a website is legitimate.")
-
-    if options.get("redirect"):
-        with st.expander(t(language, "redirect_section"), expanded=False):
-            data = advanced.get("redirects")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            elif data.get("blocked"):
-                _status_badge("Blocked for safety", language)
-            else:
-                _status_badge("Unsafe" if data.get("unsafe_redirect") else "Checked", language)
-                st.write("Original URL:", data.get("original_url") or "N/A")
-                st.write("Final URL:", data.get("final_url") or "N/A")
-                st.write("Original domain:", data.get("original_domain") or "N/A")
-                st.write("Final domain:", data.get("final_domain") or "N/A")
-                st.write("Redirect count:", data.get("redirect_count", max(0, len(data.get("chain") or []) - 1)))
-                chain_status = data.get("chain_status") or []
-                for index, item in enumerate(chain_status):
-                    st.write(f"{index + 1}. {item.get('url')}",
-                             f"HTTP {item.get('status_code')}" if item.get("status_code") else "")
-                st.write("Suspicious domain change:", "Yes" if data.get("cross_domain_hops", 0) > 0 else "No")
-                if data.get("error"):
-                    st.write("Redirect error:", data["error"])
-
-    if options.get("brand"):
-        with st.expander(t(language, "brand_section"), expanded=False):
-            data = advanced.get("brand")
-            if data is None:
-                _status_badge(t(language, "unavailable"), language)
-            else:
-                _status_badge("Possible match" if data.get("suspicious") else "No strong match", language)
-                st.write("Scanned domain:", data.get("scanned_domain") or data.get("hostname") or "N/A")
-                st.write("Possible impersonated brand:", data.get("matched_brand") or t(language, "no_data"))
-                st.write("Legitimate domain:", data.get("legitimate_domain") or t(language, "no_data"))
-                indicators = data.get("similarity_indicators") or []
-                st.write("Similarity indicators:", ", ".join(indicators) or t(language, "no_data"))
-                st.write("Punycode/IDN concern:", "Yes" if data.get("punycode") or data.get("unicode") else "No")
-                st.write(t(language, "explanation") + ":",
-                         data.get("explanation") or "No strong brand impersonation pattern detected.")
 
 
 def _render_advanced_sections(result: dict, language: str) -> None:
@@ -458,7 +311,7 @@ def _render_advanced_sections(result: dict, language: str) -> None:
         return
 
     with st.container(key="qg-advanced-results"):
-        for group, column in zip(groups, st.columns(len(groups), gap="small")):
+        for group, column in zip(groups, st.columns(len(groups), gap="large")):
             with column:
                 with st.container(border=True):
                     if group == "ip_dns":
@@ -468,7 +321,8 @@ def _render_advanced_sections(result: dict, language: str) -> None:
                         _status_badge(
                             t(language, "status_checked")
                             if ip_data is not None or dns_data is not None
-                            else t(language, "unavailable"), language,
+                            else t(language, "unavailable"),
+                            language,
                         )
                         if options.get("ip"):
                             with st.expander(t(language, "ip_section"), expanded=False):
@@ -513,7 +367,8 @@ def _render_advanced_sections(result: dict, language: str) -> None:
                         _status_badge(
                             t(language, "status_checked")
                             if ping_data is not None or http_data is not None
-                            else t(language, "unavailable"), language,
+                            else t(language, "unavailable"),
+                            language,
                         )
                         if options.get("ping"):
                             with st.expander(t(language, "ping_section"), expanded=False):
@@ -557,7 +412,8 @@ def _render_advanced_sections(result: dict, language: str) -> None:
                         _status_badge(
                             t(language, "status_checked")
                             if domain_data is not None or ssl_data is not None
-                            else t(language, "unavailable"), language,
+                            else t(language, "unavailable"),
+                            language,
                         )
                         if options.get("domain"):
                             with st.expander(t(language, "domain_section"), expanded=False):
@@ -634,7 +490,8 @@ def _render_advanced_sections(result: dict, language: str) -> None:
                                     _status_badge(
                                         t(language, "status_possible_match")
                                         if brand_data.get("suspicious")
-                                        else t(language, "status_no_match"), language,
+                                        else t(language, "status_no_match"),
+                                        language,
                                     )
                                     st.write(
                                         t(language, "scanned_domain_label") + ":",
@@ -661,52 +518,35 @@ def _render_advanced_sections(result: dict, language: str) -> None:
 
 
 def _intel_badge(intel_summary: dict) -> None:
-    """
-    Render a one-line Threat Intel status badge so users always know
-    whether live API checks backed the verdict.
-
-    Status values emitted by score_url / check_url:
-        "off"          – user left 'Use live Threat Intel APIs' unchecked
-        "no_keys"      – live intel was enabled but VT_API_KEY / WEBRISK_API_KEY are blank
-        "degraded"     – keys present but provider returned an error or rate-limit
-        "rate_limited" – at least one provider is rate-limiting
-        "ok"           – at least one provider responded successfully
-        (freshness)    – "mocked" mirrors "off"; "clean"/"live_hit"/"cached" mirror "ok"
-    """
-    status    = str(intel_summary.get("status",    "off")).lower()
+    status = str(intel_summary.get("status", "off")).lower()
     freshness = str(intel_summary.get("freshness", "mocked")).lower()
 
-    # Derive a simple 3-level classification.
-    # "no_keys" must be checked before "degraded" because threat_intelligence.py
-    # also sets freshness="no_keys" in that case — without this order the
-    # degraded branch would never let the no_keys badge render.
     if status == "ok" or freshness in ("clean", "live_hit", "cached"):
-        icon  = "🟢"
+        icon = "🟢"
         label = "Threat Intel: Live"
-        color = "#1a7a1a"
-        tip   = "Live VirusTotal / WebRisk checks ran and confirmed the result."
+        color = "#176B55"
+        tip = "Live VirusTotal / WebRisk checks ran and confirmed the result."
     elif status == "no_keys" or freshness == "no_keys":
-        icon  = "🟠"
+        icon = "🟠"
         label = "Threat Intel: No API Keys"
-        color = "#7a3a00"
-        tip   = (
+        color = "#9A3412"
+        tip = (
             "VT_API_KEY and WEBRISK_API_KEY are not set. "
             "Add them to .env to enable live threat lookups."
         )
     elif status in ("degraded", "rate_limited") or freshness == "degraded":
-        icon  = "🟡"
+        icon = "🟡"
         label = "Threat Intel: Degraded"
-        color = "#7a5a00"
-        tip   = (
+        color = "#946200"
+        tip = (
             "Live threat intel was attempted but one or more providers failed "
             "or are rate-limiting. The verdict is based on structural analysis only."
         )
     else:
-        # "off" / "mocked"
-        icon  = "⚫"
+        icon = "⚫"
         label = "Threat Intel: Off"
-        color = "#444444"
-        tip   = (
+        color = "#475569"
+        tip = (
             "Live threat intelligence is disabled. "
             "Enable 'Use live Threat Intel APIs' in the sidebar for real-time checks. "
             "This result is based on structural URL analysis only and cannot confirm safety."
@@ -714,21 +554,21 @@ def _intel_badge(intel_summary: dict) -> None:
 
     st.markdown(
         f'<div style="'
-        f'background-color:#f8f8f8;'
-        f'border:1px solid #ccc;'
+        f'background:#FFFFFF;'
+        f'border:1px solid #DCE3EA;'
         f'border-left:4px solid {color};'
-        f'border-radius:6px;'
-        f'padding:6px 10px;'
-        f'margin-bottom:8px;'
-        f'font-size:0.84em;'
+        f'border-radius:10px;'
+        f'padding:10px 14px;'
+        f'margin-top:4px;'
+        f'margin-bottom:14px;'
+        f'font-size:0.86rem;'
         f'color:{color};'
         f'">'
         f'<b>{icon} {escape(label)}</b>'
-        f'<span style="color:#555;font-weight:normal;"> — {escape(tip)}</span>'
+        f'<span style="color:#475569;font-weight:normal;"> — {escape(tip)}</span>'
         f'</div>',
         unsafe_allow_html=True,
     )
-
 
 
 # ---------------------------------------------------------------------------
@@ -741,34 +581,23 @@ def display_results(result: dict) -> None:
 
     verdict = str(result.get("verdict", "Unavailable"))
     risk_score = result.get("risk_score", "Unavailable")
-    final_url = (
-        result.get("final_url")
-        or result.get("url")
-        or "Unavailable"
-    )
+    final_url = result.get("final_url") or result.get("url") or "Unavailable"
     status = str(result.get("status", "ok")).lower()
 
-    # ---------- Result heading ----------
     st.markdown("### " + lbl["detection_results"])
 
-    # ---------- Threat intelligence ----------
     intel_summary = result.get("intel_summary") or {}
     _intel_badge(intel_summary)
 
-    # ---------- Verdict and score ----------
     verdict_colors = {
         "Safe": ("#E8F5EE", "#176B55"),
         "Suspicious": ("#FFF4DD", "#946200"),
         "Dangerous": ("#FDECEC", "#B42318"),
         "Needs Review": ("#EEF2FF", "#414FA3"),
     }
+    bg, fg = verdict_colors.get(verdict, ("#F1F4F7", "#526477"))
 
-    bg, fg = verdict_colors.get(
-        verdict,
-        ("#F1F4F7", "#526477"),
-    )
-
-    col1, col2 = st.columns([1.4, 1])
+    col1, col2 = st.columns([1.4, 1], gap="large")
 
     with col1:
         st.markdown(
@@ -777,20 +606,21 @@ def display_results(result: dict) -> None:
                 background:{bg};
                 border:1px solid {fg}33;
                 border-radius:12px;
-                padding:12px 14px;
-                min-height:82px;">
+                padding:15px 18px;
+                min-height:88px;
+                margin-bottom:10px;">
                 <div style="
                     color:{fg};
                     font-size:12px;
                     font-weight:700;
                     text-transform:uppercase;
-                    letter-spacing:1px;">
+                    letter-spacing:0.8px;">
                     Security verdict
                 </div>
                 <div style="
                     color:{fg};
-                    font-size:23px;
-                    font-weight:750;
+                    font-size:24px;
+                    font-weight:800;
                     margin-top:5px;">
                     {escape(verdict)}
                 </div>
@@ -799,44 +629,42 @@ def display_results(result: dict) -> None:
             unsafe_allow_html=True,
         )
 
-        with col2:
-            st.markdown(
+    with col2:
+        st.markdown(
             f"""
             <div style="
                 background:#FFFFFF;
-                border:1px solid #E7ECF2;
+                border:1px solid #DCE3EA;
                 border-radius:12px;
-                padding:12px 14px;
-                min-height:82px;">
+                padding:15px 18px;
+                min-height:88px;
+                margin-bottom:10px;">
                 <div style="
-                    color:#8291A1;
+                    color:#647586;
                     font-size:12px;
                     font-weight:700;
                     text-transform:uppercase;
-                    letter-spacing:1px;">
+                    letter-spacing:0.8px;">
                     Risk score
                 </div>
                 <div style="
                     color:#172B3A;
-                    font-size:23px;
-                    font-weight:750;
+                    font-size:24px;
+                    font-weight:800;
                     margin-top:5px;">
                     {escape(str(risk_score))}
-                    <span style="font-size:15px;color:#8291A1;"> / 100</span>
+                    <span style="font-size:15px;color:#7A8A9A;font-weight:600;"> / 100</span>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    # ---------- Analyzed URL ----------
+
     st.markdown("**Analyzed URL**")
-    #_render_box(escape(_defang_url(str(final_url))))
+    _render_box(f"<code>{escape(_defang_url(str(final_url)))}</code>")
 
-    # ---------- Security issues ----------
     st.markdown("**Detected security signals**")
-
     rule_hits = result.get("rule_hits") or []
-
     block_reason = (
         result.get("block_reason")
         or result.get("reason")
@@ -849,123 +677,73 @@ def display_results(result: dict) -> None:
                 rule,
                 str(rule).replace("_", " ").capitalize(),
             )
-
             st.markdown(
                 f"""
                 <div style="
                     background:#FFFFFF;
-                    border:1px solid #E7ECF2;
-                    border-radius:9px;
-                    padding:12px 15px;
-                    margin-bottom:8px;">
-                    <div style="
-                        font-weight:650;
-                        color:#263746;">
+                    border:1px solid #DCE3EA;
+                    border-radius:10px;
+                    padding:13px 16px;
+                    margin-bottom:10px;">
+                    <div style="font-weight:700;color:#172B3A;">
                         {escape(str(rule).replace("_", " ").title())}
                     </div>
-                    <div style="
-                        color:#718096;
-                        font-size:13px;
-                        margin-top:4px;">
+                    <div style="color:#5E7082;font-size:13px;margin-top:5px;line-height:1.45;">
                         {escape(description)}
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-
     elif status == "blocked" or bool(result.get("ssrf_blocked")):
-        detail = (
-            block_reason
-            or "Blocked by SSRF protection."
-        )
-        _render_box(
-            "<strong>Security block:</strong> "
-            + escape(str(detail))
-        )
-
+        detail = block_reason or "Blocked by SSRF protection."
+        _render_box("<strong>Security block:</strong> " + escape(str(detail)))
     else:
         _render_box(lbl["no_threats"])
 
-    # Independent advanced result sections
     _render_advanced_sections(result, language)
 
-    # ---------- Detailed technical information ----------
     with st.expander("Technical analysis details", expanded=False):
-
         if rule_hits and rule_hits != ["allowlisted"]:
             st.markdown("**Signal breakdown**")
-
             for rule in rule_hits:
                 weight = RULE_WEIGHTS.get(rule, 15)
                 description = RULE_DESCRIPTIONS.get(
                     rule,
                     str(rule).replace("_", " ").capitalize(),
                 )
-
                 st.markdown(
                     f"- **{escape(str(rule))}** "
                     f"(weight: {weight}) — {escape(description)}"
                 )
 
         redirect_analysis = result.get("redirect_analysis") or {}
-
         if redirect_analysis:
             st.markdown("---")
             st.markdown("**Redirect analysis**")
-
-            st.write(
-                "Cross-domain hops:",
-                redirect_analysis.get("cross_domain_hops", 0),
-            )
-            st.write(
-                "HTTPS downgrade:",
-                "Yes" if redirect_analysis.get("scheme_downgrade") else "No",
-            )
-            st.write(
-                "Risky final content:",
-                "Yes" if redirect_analysis.get("risky_final_content") else "No",
-            )
-            st.write(
-                "Final content type:",
-                redirect_analysis.get("final_content_type") or "N/A",
-            )
+            st.write("Cross-domain hops:", redirect_analysis.get("cross_domain_hops", 0))
+            st.write("HTTPS downgrade:", "Yes" if redirect_analysis.get("scheme_downgrade") else "No")
+            st.write("Risky final content:", "Yes" if redirect_analysis.get("risky_final_content") else "No")
+            st.write("Final content type:", redirect_analysis.get("final_content_type") or "N/A")
 
         ml_signal = result.get("ml_signal") or {}
-
         if ml_signal.get("available"):
             st.markdown("---")
             st.markdown("**Machine learning signal**")
-
-            st.write(
-                "Model:",
-                result.get("model_version")
-                or ml_signal.get("model_version", "Unknown"),
-            )
-            st.write(
-                "Phishing probability:",
-                ml_signal.get("prob_phishing", "N/A"),
-            )
+            st.write("Model:", result.get("model_version") or ml_signal.get("model_version", "Unknown"))
+            st.write("Phishing probability:", ml_signal.get("prob_phishing", "N/A"))
             st.write("Model label:", ml_signal.get("label", "N/A"))
-            st.write(
-                "Feature drift warning:",
-                "Yes" if result.get("feature_drift_warning") else "No",
-            )
+            st.write("Feature drift warning:", "Yes" if result.get("feature_drift_warning") else "No")
 
-    # ---------- AI explanation ----------
-    st.markdown( lbl["ai_explanation"])
-
+    st.markdown(lbl["ai_explanation"])
     explanation = (
         result.get("ai_explanation")
         or result.get("explanation")
         or "AI explanation is not available yet."
     )
-
     _render_box(escape(str(explanation)))
 
-    # ---------- Recommendations ----------
     st.markdown(lbl["safety_recommendations"])
-
     ai_recs = result.get("recommendations")
 
     if isinstance(ai_recs, list) and ai_recs:
@@ -975,10 +753,10 @@ def display_results(result: dict) -> None:
                     f"""
                     <div style="
                         background:#FFFFFF;
-                        border:1px solid #E7ECF2;
-                        border-radius:9px;
-                        padding:12px 15px;
-                        margin-bottom:8px;
+                        border:1px solid #DCE3EA;
+                        border-radius:10px;
+                        padding:13px 16px;
+                        margin-bottom:10px;
                         color:#263746;">
                         <span style="color:#176B55;font-weight:700;">✓</span>
                         &nbsp;{escape(str(item))}
@@ -986,7 +764,6 @@ def display_results(result: dict) -> None:
                     """,
                     unsafe_allow_html=True,
                 )
-
     else:
         if verdict == "Safe":
             rec_text = lbl["safe_rec"]
@@ -998,8 +775,8 @@ def display_results(result: dict) -> None:
             rec_text = lbl["needs_review_rec"]
         else:
             rec_text = lbl["unavailable_rec"]
-
         _render_box(escape(rec_text))
+
 
 # ---------------------------------------------------------------------------
 # History normalization & display
@@ -1019,14 +796,9 @@ def _normalize_history_rows(history) -> list[dict]:
     for row in records:
         if not isinstance(row, dict):
             continue
-        url = (
-            row.get("URL")
-            or row.get("final_url")
-            or row.get("url")
-            or "Unavailable"
-        )
+        url = row.get("URL") or row.get("final_url") or row.get("url") or "Unavailable"
         verdict = row.get("Verdict") or row.get("verdict") or "Unavailable"
-        score   = row.get("Risk Score")
+        score = row.get("Risk Score")
         if score is None:
             score = row.get("risk_score", "Unavailable")
         normalized.append({"URL": url, "Verdict": verdict, "Risk Score": score})
@@ -1034,27 +806,20 @@ def _normalize_history_rows(history) -> list[dict]:
 
 
 def display_history(history=None) -> None:
-    language = str(
-        st.session_state.get("last_language", "en")
-    ).lower()
-
+    language = str(st.session_state.get("last_language", "en")).lower()
     lbl = _labels(language)
 
     st.subheader(lbl["scan_history"])
 
     rows = _normalize_history_rows(history)
-
     if not rows:
-        rows = _normalize_history_rows(
-            st.session_state.get("scan_history", [])
-        )
+        rows = _normalize_history_rows(st.session_state.get("scan_history", []))
 
     if not rows:
         st.info(lbl["no_scans"])
         return
 
     display_rows = []
-
     for index, scan in enumerate(rows, start=1):
         display_rows.append({
             lbl["scan_label"]: index,
