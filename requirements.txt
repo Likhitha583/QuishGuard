@@ -1,0 +1,10 @@
+streamlit
+requests
+tldextract
+python-dotenv
+google-genai
+numpy
+pandas
+scikit-learn
+joblib
+opencv-python-headless
