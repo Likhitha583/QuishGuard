@@ -1,76 +1,203 @@
-﻿# QuishGuard
+# QuishGuard
 
+**AI-powered QR code and URL phishing risk detection**
 
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 
-\# 🛡️ QuishGuard
+## Overview
 
+QuishGuard is a hybrid cybersecurity application designed to help users identify potentially malicious URLs and QR codes before interacting with them. It combines supervised machine learning, rule-based risk scoring, security analysis, optional threat intelligence and multilingual generative AI explanations.
 
+Unlike a standalone URL classifier, QuishGuard combines multiple security signals and presents an interpretable risk assessment through a Streamlit dashboard.
 
-A full-stack QR and URL phishing risk scanner combining deterministic security rules, machine learning signals, optional live threat intelligence, and multilingual GenAI explanations (\*\*English\*\*, \*\*Telugu\*\*, \*\*Hindi\*\*).
+## Key Features
 
+- **QR code scanning:** Decode uploaded QR images and distinguish URLs, UPI, Wi-Fi and plain-text payloads.
+- **Phishing classification:** Predict phishing probability using a trained Random Forest model.
+- **Hybrid risk assessment:** Combine weighted heuristics, ML predictions and security signals.
+- **Domain and network analysis:** Examine domain characteristics, DNS, SSL, IP reputation and redirects.
+- **Brand impersonation detection:** Identify suspicious domain lookalikes and Unicode-based impersonation signals.
+- **Threat intelligence:** Optional VirusTotal and Google Web Risk integrations.
+- **Explainable results:** Generate user-friendly risk explanations and safety recommendations using Gemini, with a deterministic fallback.
+- **Multilingual support:** English, Telugu and Hindi.
+- **Scan history and analytics:** Store scan results in SQLite and display insights through the dashboard.
 
+## System Architecture
 
-\## Live Deployment
+```mermaid
+flowchart TD
+    A[URL input or QR image] --> B[Input validation and QR decoding]
+    B --> C[Risk scoring pipeline]
+    C --> D[URL feature extraction and ML prediction]
+    C --> E[Rule-based detection]
+    C --> F[Domain and network security analysis]
+    C --> G[Optional threat intelligence]
+    D --> H[Combined risk assessment]
+    E --> H
+    F --> H
+    G --> H
+    H --> I[Multilingual explanation]
+    I --> J[Streamlit dashboard]
+    J --> K[SQLite scan history]
+```
 
+## Machine Learning Pipeline
 
+The training pipeline uses reservoir sampling to process large URL datasets without loading all records into memory.
 
-| Service | URL | Notes |
+| Parameter | Configuration |
+| --- | --- |
+| Dataset sample | 50,000 URLs |
+| Input features | 24 numerical URL features |
+| Train/test split | 80:20, stratified |
+| Random seed | 42 |
+| Task | Binary classification |
+| Labels | Legitimate (0), phishing (1) |
+| Selection metric | F1-score |
+| Selected model | Random Forest |
 
-| :--- | :--- | :--- |
+Features include URL and domain lengths, path depth, query parameters, subdomain count, HTTPS usage, IP-based hosts, character frequencies and character ratios.
 
-| \*\*Web App\*\* | `<ADD\_DEPLOYED\_URL\_HERE>` | Streamlit frontend \& scanner \*(pending Teammate A deploy)\* |
+### Model Evaluation
 
-| \*\*Repository\*\* | `https://github.com/Likhitha583/QuishGuard` | Active branch: `feat/pre-commit-audit` |
+| Model | Accuracy | Precision | Recall | F1-score |
+| --- | ---: | ---: | ---: | ---: |
+| Logistic Regression | 87.12% | 81.33% | 91.62% | 86.17% |
+| Decision Tree | 89.56% | 87.21% | 89.24% | 88.22% |
+| **Random Forest** | **91.14%** | **87.53%** | **93.01%** | **90.19%** |
 
+Random Forest was selected because it achieved the highest F1-score among the three evaluated classifiers. The trained model is serialized with Joblib for inference.
 
+Results are recorded in [`models/metadata.json`](models/metadata.json).
 
-> \*\*Graceful fallback:\*\* Live threat intelligence APIs are optional. If `VT\_API\_KEY` or `WEBRISK\_API\_KEY` are not set in the host environment, QuishGuard runs deterministic structural, DNS/SSL, redirect, and brand checks without crashing.
+## Technology Stack
 
+| Layer | Technologies |
+| --- | --- |
+| Application | Python, Streamlit |
+| Machine learning | Scikit-learn, NumPy, Pandas, Joblib |
+| Computer vision | OpenCV |
+| Generative AI | Google Gemini API |
+| Security analysis | dnspython, tldextract, Requests |
+| Threat intelligence | VirusTotal, Google Web Risk |
+| Database | SQLite |
+| Testing | pytest |
 
+## Getting Started
 
-\---
+### 1. Clone the repository
 
+```bash
+git clone https://github.com/Likhitha583/QuishGuard.git
+cd QuishGuard
+```
 
+### 2. Create a virtual environment
 
-\## Architecture Overview
+```bash
+python -m venv .venv
+```
 
+Windows (PowerShell):
 
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+macOS / Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 4. Configure optional API integrations
+
+Create a `.env` file in the project root if you want to enable external AI and threat intelligence services.
+
+```dotenv
+GEMINI_API_KEY=
+VT_API_KEY=
+WEBRISK_API_KEY=
+```
+
+The application supports fallback behavior when optional API keys are unavailable. Never commit real API keys or the `.env` file.
+
+### 5. Run the application
+
+```bash
+python -m streamlit run app.py
+```
+
+Open `http://localhost:8501` in your browser.
+
+The supplied project includes a trained model, so retraining is not required for normal inference.
+
+## Repository Structure
 
 ```text
+QuishGuard/
+├── app.py                  # Application entry point
+├── dashboard/              # Interface and analytics
+├── database/               # Scan history persistence
+├── datasets/               # Dataset preparation utilities
+├── detection/              # Risk scoring and threat intelligence
+├── genai/                  # Multilingual AI explanations
+├── ml_model/               # Feature extraction, training and inference
+├── models/                 # Trained model and evaluation metadata
+├── qr_scanner/             # QR decoding
+├── security/               # Domain, network and brand security checks
+├── tests/                  # Unit tests and benchmark results
+├── translations/           # English, Telugu and Hindi resources
+├── url_analysis/           # URL validation and domain analysis
+├── requirements.txt
+└── README.md
+```
 
-\[ URL Input / QR Image Upload ]
+## Testing and Benchmarking
 
-&#x20;             │
+Install the test dependency and run the test suite:
 
-&#x20;             ▼
+```bash
+python -m pip install pytest
+python -m pytest tests/
+```
 
-&#x20;  qr\_scanner/decoder.py          (decodes QR → URL / UPI / Wi-Fi / plain text)
+The repository includes tests for database operations, invalid inputs, security modules, rule-based detection and generative AI explanations.
 
-&#x20;             │
+The saved end-to-end benchmark contains 32 cases.
 
-&#x20;             ▼
+| Metric | Recorded result |
+| --- | ---: |
+| Precision | 92.86% |
+| Recall | 96.30% |
+| F1-score | 94.55% |
+| False positive rate | 40.00% |
+| False negative rate | 3.70% |
 
-&#x20;  detection/risk\_scoring.py      (orchestrates scoring pipeline)
+These benchmark results are distinct from the ML classifier's held-out evaluation. The benchmark is small and contains only five benign cases; its results should not be interpreted as production-wide performance.
 
-&#x20;    ├── detection/rule\_engine.py          (weighted heuristic rules)
+See [`tests/benchmark_results.json`](tests/benchmark_results.json).
 
-&#x20;    ├── security/brand\_detection.py       (lookalike, subdomain, IDN/homograph checks)
+## Limitations and Future Work
 
-&#x20;    ├── security/ip\_intelligence.py       (IP type, abuse reports, threat intel)
+- Reduce false positives through larger and more representative benign URL datasets.
+- Improve generalization through domain-disjoint and time-based evaluation.
+- Expand multilingual evaluation and explanation consistency checks.
+- Monitor model drift and changing phishing patterns.
+- Extend automated testing and deployment workflows.
 
-&#x20;    ├── url\_analysis/domain\_analysis.py   (domain parsing \& age/RDAP)
+QuishGuard provides risk indicators, not a guarantee that a URL is safe. External security checks may depend on network availability and third-party API responses.
 
-&#x20;    └── ml\_model/predict.py               (phishing probability signal)
+## Project Purpose
 
-&#x20;             │
-
-&#x20;             ▼
-
-&#x20;  genai/explanation.py           (localized EN / TE / HI explanation \& advice)
-
-&#x20;             │
-
-&#x20;             ▼
-
-&#x20;  dashboard/ui.py + database/history.py   (4-card results UI + SQLite history)
+QuishGuard demonstrates the integration of applied machine learning, computer vision, explainable AI and defensive cybersecurity engineering in a unified application.
 
